@@ -53,14 +53,14 @@ The first time you use a language, macOS may need to download its speech model. 
 | Rewrite selected text | Option+1 Polish, Option+2 Prompt Engineer, Option+3 Grammar Ninja |
 | See what Claude changed last | Option+O |
 | Change language or model, turn polish on or off | Menu bar icon |
-| Add languages, set styles, edit transforms, see usage | Menu bar icon, then the matching row or **+** |
+| Add languages, set styles, edit transforms, see usage, change the theme | Menu bar icon, then the matching row or **+** |
 | Get the last text again | Menu bar icon, then **Copy** under Last dictation |
 
 While you speak, a pill at the bottom of the screen moves with your voice and shows the language it's listening for. It sways while the text is being prepared, then settles into the Murmur logo when the text is in. If something went wrong, the pill says what.
 
-**Theme** in the panel changes the panel, the settings window and the recording pill: light, black, glass, or auto to follow your Mac.
+**Theme** under Settings changes the panel, the settings window and the recording pill: light, black, glass, or auto to follow your Mac.
 
-To hide the pill, turn off **Show recording pill** in the panel. The menu bar icon still shows when you're recording, and problems still appear in the pill.
+To hide the pill, turn off **Show recording pill** under Settings. The menu bar icon still shows when you're recording, and problems still appear in the pill.
 
 The menu bar icon is an M when idle, a gold wave that follows your voice while recording, and a row of dots while working.
 

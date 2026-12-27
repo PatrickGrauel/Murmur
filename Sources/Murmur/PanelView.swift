@@ -39,12 +39,9 @@ struct PanelView: View {
                     PageButton(page: .style, detail: "A tone for each kind of app", open: openWindow)
                     PageButton(page: .transforms, detail: "Rewrite selected text with ⌥1, ⌥2, ⌥3", open: openWindow)
                     PageButton(page: .usage, detail: usageSummary, open: openWindow)
+                    PageButton(page: .settings, detail: "Theme and recording pill", open: openWindow)
                 }
                 .padding(.horizontal, -8)
-                Divider()
-                themePicker
-                Divider()
-                pillSwitch
                 if let text = dictation.lastDictation {
                     Divider()
                     LastDictation(text: text)
@@ -109,31 +106,6 @@ struct PanelView: View {
             }
             Spacer()
             Button("Open…") { Permissions.openKeyboardSettings() }
-        }
-    }
-
-    private var themePicker: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Theme").font(.headline)
-            Picker("Theme", selection: $settings.theme) {
-                ForEach(Theme.allCases, id: \.self) { Text($0.name) }
-            }
-            .pickerStyle(.segmented).tint(.selection)
-            .labelsHidden()
-            .buttonSizing(.flexible)
-        }
-    }
-
-    private var pillSwitch: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Show recording pill").font(.headline)
-                Text(settings.showsPill ? "At the bottom of the screen" : "Only appears if something goes wrong")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            Spacer()
-            Toggle("Show recording pill", isOn: $settings.showsPill)
-                .toggleStyle(.switch).labelsHidden().tint(.brandCoral)
         }
     }
 
