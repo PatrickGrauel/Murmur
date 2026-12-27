@@ -14,6 +14,24 @@ public enum TranscriptionError: LocalizedError {
 
 /// On-device speech to text with Apple's SpeechAnalyzer.
 public enum Transcriber {
+    /// macOS lets an app keep this many speech models at a time.
+    public static var maximumLanguages: Int { AssetInventory.maximumReservedLocales }
+
+    /// Every language this Mac can transcribe, sorted by name.
+    public static func supportedLanguages() async -> [Language] {
+        await SpeechTranscriber.supportedLocales
+            .map { Language(rawValue: $0.identifier(.bcp47)) }
+            .filter { $0.code != "mul" }
+            .sorted { $0.fullName < $1.fullName }
+    }
+
+    /// Gives up a language's model, so macOS can remove it and another one fits.
+    public static func release(_ language: Language) async {
+        for locale in await AssetInventory.reservedLocales where locale.identifier(.bcp47) == language.rawValue {
+            await AssetInventory.release(reservedLocale: locale)
+        }
+    }
+
     /// Whether the language model still has to be downloaded.
     public static func needsDownload(_ language: Language) async throws -> Bool {
         await AssetInventory.status(forModules: [try await module(for: language)]) != .installed

@@ -1,4 +1,5 @@
 import AVFAudio
+import MurmurCore
 
 /// Captures the microphone into memory. Nothing is written to disk.
 @MainActor
@@ -8,6 +9,7 @@ final class Recorder {
     private var observer: (any NSObjectProtocol)?
 
     let audio: AsyncStream<AVReadOnlyAudioPCMBuffer>
+    let meter = LevelMeter()
 
     init() {
         (audio, continuation) = AsyncStream<AVReadOnlyAudioPCMBuffer>.makeStream()
@@ -42,7 +44,8 @@ final class Recorder {
         // 100 ms, the shortest buffer the system supports.
         try input.installAudioTap(
             onBus: 0, bufferSize: AVAudioFrameCount(format.sampleRate / 10), format: format
-        ) { [continuation] buffer, _ in
+        ) { [continuation, meter] buffer, _ in
+            meter.add(buffer)
             continuation.yield(buffer)
         }
         engine.prepare()

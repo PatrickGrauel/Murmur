@@ -4,8 +4,10 @@ import AVFoundation
 enum Permissions {
     static var microphone: Bool { AVCaptureDevice.authorizationStatus(for: .audio) == .authorized }
 
-    /// Needed to notice Right Option in other apps and to press Cmd+V there.
+    /// Needed to notice fn in other apps and to press Cmd+V there.
     static var accessibility: Bool { AXIsProcessTrusted() }
+
+    static var allGranted: Bool { microphone && accessibility }
 
     /// Shows the system prompts for anything not decided yet.
     static func request() {
@@ -18,5 +20,15 @@ enum Permissions {
 
     static func openSettings(_ pane: String) {
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)")!)
+    }
+
+    /// Whether pressing fn also opens the emoji picker, switches the input source or starts Apple's dictation.
+    static var fnHasSystemAction: Bool {
+        CFPreferencesAppSynchronize("com.apple.HIToolbox" as CFString)
+        return CFPreferencesCopyAppValue("AppleFnUsageType" as CFString, "com.apple.HIToolbox" as CFString) as? Int != 0
+    }
+
+    static func openKeyboardSettings() {
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension")!)
     }
 }

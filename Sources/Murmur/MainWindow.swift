@@ -1,0 +1,151 @@
+import AppKit
+import MurmurCore
+import SwiftUI
+
+/// The window for everything that doesn't fit the menu bar panel.
+@MainActor
+final class MainWindow {
+    @MainActor @Observable
+    final class Navigation { var page = MainView.Page.style }
+
+    private let navigation = Navigation()
+    private let window: NSWindow
+
+    init(settings: Settings, dictation: DictationController) {
+        window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 860, height: 600),
+                          styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                          backing: .buffered, defer: true)
+        window.title = "Murmur"
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
+        window.isReleasedWhenClosed = false
+        window.contentMinSize = CGSize(width: 760, height: 520)
+        window.contentViewController = NSHostingController(
+            rootView: MainView(settings: settings, dictation: dictation, navigation: navigation))
+        window.setContentSize(CGSize(width: 860, height: 600))
+        window.center()
+    }
+
+    func open(_ page: MainView.Page) {
+        navigation.page = page
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+    }
+}
+
+struct MainView: View {
+    enum Page: CaseIterable {
+        case style, transforms, languages, changes, usage
+
+        var title: String {
+            switch self {
+            case .style: "Style"
+            case .transforms: "Transforms"
+            case .changes: "Changes"
+            case .languages: "Languages"
+            case .usage: "Usage"
+            }
+        }
+
+        var symbol: String {
+            switch self {
+            case .style: "textformat"
+            case .transforms: "wand.and.sparkles"
+            case .changes: "arrow.left.arrow.right"
+            case .languages: "globe"
+            case .usage: "chart.bar"
+            }
+        }
+    }
+
+    let settings: Settings
+    let dictation: DictationController
+    @Bindable var navigation: MainWindow.Navigation
+
+    var body: some View {
+        HStack(spacing: 0) {
+            sidebar
+            ScrollView {
+                Group {
+                    switch navigation.page {
+                    case .style: StylePage(settings: settings)
+                    case .transforms: TransformsPage(settings: settings)
+                    case .changes: ChangesPage(change: dictation.lastChange)
+                    case .languages: LanguagesPage(settings: settings, dictation: dictation)
+                    case .usage: UsagePage(settings: settings)
+                    }
+                }
+                .frame(maxWidth: 760, alignment: .leading)
+                .padding(32)
+                .frame(maxWidth: .infinity)
+            }
+            .background(Color(nsColor: .windowBackgroundColor))
+        }
+        .ignoresSafeArea()
+    }
+
+    private var sidebar: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 10) {
+                MarkView(height: 22)
+                Text("Murmur").font(.system(size: 15, weight: .semibold, design: .rounded))
+            }
+            .padding(.horizontal, 10)
+            .padding(.bottom, 18)
+            ForEach(Page.allCases, id: \.self) { page in
+                Button { navigation.page = page } label: {
+                    Label(page.title, systemImage: page.symbol)
+                        .font(.system(size: 13, weight: .medium))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 7)
+                        .background(Color.brandIvory.opacity(navigation.page == page ? 0.14 : 0), in: .rect(cornerRadius: 8))
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(navigation.page == page ? .isSelected : [])
+            }
+            Spacer()
+        }
+        .foregroundStyle(Color.brandIvory)
+        .padding(.horizontal, 12)
+        .padding(.top, 52)
+        .frame(width: 184)
+        .background(LinearGradient(colors: [.brandTeal, .brandInk], startPoint: .top, endPoint: .bottom))
+    }
+}
+
+/// Title and one line of explanation at the top of a page.
+struct PageHeader<Accessory: View>: View {
+    let title: String
+    let detail: String
+    @ViewBuilder var accessory: Accessory
+
+    var body: some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.system(size: 26, weight: .semibold, design: .rounded))
+                Text(detail).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer()
+            accessory
+        }
+    }
+}
+
+/// The surface used for cards, with a coral outline when selected.
+struct Card: ViewModifier {
+    var isSelected = false
+    var isHovered = false
+
+    func body(content: Content) -> some View {
+        content
+            .background(.primary.opacity(isHovered ? 0.075 : 0.045), in: .rect(cornerRadius: 14))
+            .overlay {
+                RoundedRectangle(cornerRadius: 14)
+                    .strokeBorder(isSelected ? AnyShapeStyle(Color.brandCoral) : AnyShapeStyle(.primary.opacity(0.09)),
+                                  lineWidth: isSelected ? 2 : 1)
+            }
+            .contentShape(.rect(cornerRadius: 14))
+    }
+}

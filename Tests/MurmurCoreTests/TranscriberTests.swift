@@ -27,6 +27,23 @@ struct TranscriberTests {
         }
     }
 
+    @Test func offersFrenchAmongOthers() async {
+        let languages = await Transcriber.supportedLanguages()
+        #expect(languages.contains(Language(rawValue: "fr-FR")))
+        #expect(languages.contains(.english) && languages.contains(.german))
+        #expect(Language(rawValue: "fr-FR").name == "French" && Language(rawValue: "fr-FR").shortName == "FR")
+    }
+
+    @Test func french() async throws {
+        let text = try await transcribe(
+            "Est-ce que tu peux m'envoyer le rapport demain matin ? La réunion commence à dix heures.",
+            voice: "Thomas", language: Language(rawValue: "fr-FR"))
+        print("FR:", text)
+        for word in ["envoyer", "rapport", "demain", "matin", "réunion"] {
+            #expect(text.lowercased().contains(word))
+        }
+    }
+
     @Test(.timeLimit(.minutes(1))) func noAudioGivesNoText() async throws {
         let (audio, continuation) = AsyncStream<AVReadOnlyAudioPCMBuffer>.makeStream()
         continuation.finish()

@@ -4,21 +4,58 @@ import AppKit
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let settings = Settings()
     private let hotkey = HotkeyMonitor()
-    private var menu: StatusMenu?
+    private let shortcuts = ShortcutCenter()
+    private var status: StatusController?
+    private var pill: RecordingPill?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        NSApp.mainMenu = editMenu()
+        NSApp.mainMenu = hiddenMenu()
 
         let dictation = DictationController(settings: settings)
-        let menu = StatusMenu(settings: settings, dictation: dictation)
-        self.menu = menu
-        dictation.onStateChange = { menu.show($0) }
+        let window = MainWindow(settings: settings, dictation: dictation)
+        let status = StatusController(settings: settings, dictation: dictation) { window.open($0) }
+        let pill = RecordingPill(settings: settings)
+        self.status = status
+        self.pill = pill
+        dictation.onStateChange = { status.show($0) }
+        dictation.onFeedback = { feedback in
+            if case .recording(let meter, _) = feedback {
+                status.close()
+                status.wave(to: meter)
+            }
+            pill.show(feedback)
+        }
+        hotkey.isRecording = { dictation.state == .recording }
         hotkey.onAction = { dictation.handle($0) }
+        shortcuts.onPress = { [settings, hotkey] shortcut in
+            hotkey.noteShortcut()
+            switch shortcut {
+            case .transform(let id):
+                if let transform = settings.transforms.first(where: { $0.id == id }) { dictation.transform(transform) }
+            case .changes: window.open(.changes)
+            }
+        }
+        shortcuts.follow(settings)
+        rememberTarget(for: dictation)
 
         dictation.prepareLanguage()
         Permissions.request()
         hotkey.start()
         if !Permissions.accessibility { startHotkeyOnceAllowed() }
+        // On first launch, show what's needed instead of a silent icon.
+        if !Permissions.allGranted { status.toggle() }
+    }
+
+    /// Keeps track of the app in front, for when a dictation starts from Murmur's own panel.
+    private func rememberTarget(for dictation: DictationController) {
+        dictation.fallbackTarget = NSWorkspace.shared.frontmostApplication
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+        ) { note in
+            guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+                  app != .current else { return }
+            MainActor.assumeIsolated { dictation.fallbackTarget = app }
+        }
     }
 
     /// Lets the hotkey work as soon as Accessibility is granted, without a relaunch.
@@ -29,13 +66,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// Never visible, but Cmd+V in the API key field only works if a menu provides it.
-    private func editMenu() -> NSMenu {
+    /// Never visible, but shortcuts like Cmd+V and Cmd+W only work if a menu provides them.
+    private func hiddenMenu() -> NSMenu {
         let edit = NSMenu(title: "Edit")
+        edit.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
+        edit.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "Z")
         edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
         edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
         edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
         edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        edit.addItem(withTitle: "Close Window", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         let main = NSMenu()
         main.addItem(NSMenuItem())
         main.addItem(withTitle: "Edit", action: nil, keyEquivalent: "").submenu = edit

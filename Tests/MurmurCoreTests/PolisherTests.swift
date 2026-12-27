@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import MurmurCore
 
@@ -53,7 +54,7 @@ struct PolisherTests {
     }
 
     private func reply(_ text: String, stop: String = "end_turn") -> StubAPI.Response {
-        .reply(200, #"{"type":"message","content":[{"type":"thinking","thinking":""},{"type":"text","text":"\#(text)"}],"stop_reason":"\#(stop)"}"#)
+        .reply(200, #"{"type":"message","content":[{"type":"thinking","thinking":""},{"type":"text","text":"\#(text)"}],"stop_reason":"\#(stop)","usage":{"input_tokens":900,"output_tokens":20}}"#)
     }
 
     @Test func successReturnsPolishedText() async throws {
@@ -95,6 +96,48 @@ struct PolisherTests {
         #expect(await polish(reply("")) == unusable)
         #expect(await polish(reply(String(repeating: "An answer. ", count: 50))) == unusable)
         #expect(await polish(.reply(200, "not json")) == unusable)
+    }
+
+    @Test func styleIsPartOfTheRequest() async throws {
+        StubAPI.response = reply("hey")
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubAPI.self]
+        _ = await Polisher(configuration: configuration).polish(raw, style: .veryCasual, apiKey: "test-key")
+        let sent = String(decoding: try #require(StubAPI.body), as: UTF8.self)
+        #expect(sent.contains("very casual message"))
+    }
+
+    @Test func transformSendsItsPromptAndMayExpandTheText() async throws {
+        let long = String(repeating: "Longer text. ", count: 60).trimmingCharacters(in: .whitespaces)
+        StubAPI.response = reply(long)
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubAPI.self]
+        let polisher = Polisher(configuration: configuration)
+        let transform = Transform(name: "Test", summary: "", prompt: "Make it rhyme", digit: nil)
+        #expect(await polisher.transform(raw, with: transform, apiKey: "test-key") == PolishResult(text: long, error: nil))
+        let sent = String(decoding: try #require(StubAPI.body), as: UTF8.self)
+        #expect(sent.contains("Make it rhyme") && !sent.contains("raw speech transcript"))
+
+        StubAPI.response = .reply(529, "{}")
+        #expect(await polisher.transform(raw, with: transform, apiKey: "test-key") == PolishResult(text: raw, error: .http(529)))
+    }
+
+    @Test func sonnetRequestLeavesThinkingOnAndUsageIsReported() async throws {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubAPI.self]
+        let reported = Mutex<[TokenUsage]>([])
+        let polisher = Polisher(configuration: configuration, onUsage: { usage in reported.withLock { $0.append(usage) } })
+        StubAPI.response = reply("Let's meet Wednesday.")
+        _ = await polisher.polish(raw, model: .sonnet, apiKey: "test-key")
+        let sent = try #require(StubAPI.body)
+        let body = try #require(try JSONSerialization.jsonObject(with: sent) as? [String: Any])
+        #expect(body["model"] as? String == "claude-sonnet-5-6")
+        #expect(body["thinking"] == nil)
+        // An unusable reply still costs money.
+        StubAPI.response = reply("", stop: "refusal")
+        _ = await polisher.polish(raw, apiKey: "test-key")
+        #expect(reported.withLock { $0 } == [TokenUsage(model: .sonnet, input: 900, output: 20),
+                                            TokenUsage(model: .haiku, input: 900, output: 20)])
     }
 
     /// Talks to the real API with a made-up key.

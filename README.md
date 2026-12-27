@@ -1,50 +1,90 @@
 # Murmur
 
-A personal macOS menu bar dictation app. Hold Right Option, speak, release: the text is pasted into the app you're in.
+A macOS menu bar dictation app. Hold fn, speak, release: the text is pasted into the app you're in.
 
-- English and German, transcribed on the Mac with Apple's Speech framework
-- Optional cleanup by Claude Haiku 5.5: filler words, punctuation, spoken self-corrections
+- Transcribed on the Mac with Apple's Speech framework, in up to five languages of your choice
+- Optional cleanup by Claude Haiku 5.5 or Sonnet 5.6: filler words, punctuation, spoken self-corrections
+- A writing style for each kind of app, and shortcuts that rewrite selected text
+- Word counts, token use and cost, with an optional monthly spending cap
 - If Claude can't be reached for any reason, the raw transcript is pasted instead
 
-## Build
+## Install
+
+Needs a Mac with Apple silicon and macOS 27. Paste this into Terminal:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/PatrickGrauel/Murmur/main/install.sh | bash
+```
+
+Then follow [Set up](#set-up). Run the same command again to update.
+
+The app is signed with a development certificate and isn't notarized by Apple. The command works around that by downloading outside the browser. If you download the zip from the Releases page in a browser instead, macOS will block it until you allow it under System Settings > Privacy & Security.
+
+## Build it yourself
 
 ```bash
 ./build.sh            # builds build/Murmur.app
 ./build.sh --install  # also copies it to /Applications, quitting a running copy first
-swift test            # speech tests use the `say` command and need the voices Samantha and Anna
+swift test            # speech tests use the `say` command and need the voices Samantha, Anna and Thomas
 ```
 
-Requires macOS 27, Xcode 27 and an Apple Development certificate in the keychain. The certificate keeps macOS permissions valid across rebuilds. If you have several, set `MURMUR_SIGN_IDENTITY` to the one to use.
+Needs macOS 27, Xcode 27 and an Apple Development certificate in the keychain. The certificate keeps macOS permissions valid across rebuilds. If you have several, set `MURMUR_SIGN_IDENTITY` to the one to use.
 
 One test sends a made-up key to api.anthropic.com to check that a rejected key falls back to the raw transcript.
 
 ## Set up
 
-1. Open Murmur from /Applications. A microphone icon appears in the menu bar.
+1. Open Murmur from /Applications. Its M-shaped icon appears in the menu bar, and the panel opens if a permission is missing.
 2. Allow the two permissions it asks for, under System Settings > Privacy & Security:
    - **Microphone**, to hear you
-   - **Accessibility**, to notice Right Option in other apps and to paste into them
-3. For polishing, create an API key at [platform.claude.com/keys/api-keys](https://platform.claude.com/keys/api-keys), scoped to one workspace. Then choose **Set API Key…** in Murmur's menu. API use is billed to your Claude Console account.
+   - **Accessibility**, to notice fn in other apps and to paste into them
+3. In System Settings > Keyboard, set **Press 🌐 key to** to **Do Nothing**. Otherwise fn also does what's chosen there, such as opening the emoji picker.
+4. For polishing, create an API key at [platform.claude.com/keys/api-keys](https://platform.claude.com/keys/api-keys), scoped to one workspace. Then click the menu bar icon and choose **Add Key…**. API use is billed to your Claude Console account.
 
-The first time you use a language, macOS may need to download its speech model. The menu shows when that's happening.
+The first time you use a language, macOS may need to download its speech model. The panel shows when that's happening.
 
 ## Use
 
 | | |
 |---|---|
-| Dictate | Hold Right Option, speak, release |
-| Cancel | Press any other key while holding |
-| Change language, turn polish on or off | Menu bar icon |
-| Get the last text again | **Copy Last Dictation** |
+| Dictate | Hold fn, speak, release |
+| Dictate hands-free | Tap fn twice, speak, press fn again |
+| Cancel | Press any other key while holding, or Escape when hands-free |
+| Rewrite selected text | Option+1 Polish, Option+2 Prompt Engineer, Option+3 Grammar Ninja |
+| See what Claude changed last | Option+O |
+| Change language or model, turn polish on or off | Menu bar icon |
+| Add languages, set styles, edit transforms, see usage | Menu bar icon, then the matching row or **+** |
+| Get the last text again | Menu bar icon, then **Copy** under Last dictation |
 
-The icon is a microphone when idle, a red microphone while recording, and three dots while working. If something went wrong, the menu says what.
+While you speak, a pill at the bottom of the screen moves with your voice and shows the language it's listening for. It sways while the text is being prepared, then settles into the Murmur logo when the text is in. If something went wrong, the pill says what.
 
-Holds shorter than 0.3 seconds are ignored, and a recording stops by itself after 10 minutes. The text goes to the app that was in front when you started. If that app has closed, the text stays on the clipboard.
+To hide it, turn off **Show recording pill** in the panel. The menu bar icon still shows when you're recording, and problems still appear in the pill.
 
-If another dictation app also uses Right Option, quit it or change its hotkey.
+The menu bar icon is an M when idle, a gold wave that follows your voice while recording, and a row of dots while working.
+
+A single tap shorter than 0.3 seconds is ignored, and a recording stops by itself after 10 minutes. The text goes to the app that was in front when you started. If that app has closed, the text stays on the clipboard.
+
+If another dictation app uses fn or the same Option shortcuts, quit it or change its hotkeys.
+
+### Styles
+
+Murmur picks a style by the app in front: personal messages, work messages, email or everything else. For websites it reads the browser window's title. You can assign more apps to a group. Styles are part of polishing, so they need it turned on.
+
+### Transforms
+
+While transforms are on, Option+O and the Option+digit keys in use don't type their usual characters. On a German keyboard, Option+2 is “. Change or remove a shortcut by clicking its transform. "Apply after every dictation" runs one transform in place of polishing and styles.
+
+### Usage and cost
+
+Costs are calculated from the tokens Claude reports and the list prices in `Sources/MurmurCore/Usage.swift`; update them there if prices change. The spending cap is per calendar month and checked before each request, so the request that crosses it still completes. After that, dictations are pasted unpolished.
+
+## Logo
+
+The app icon is `Resources/AppIcon.icon`, which opens in Icon Composer. The same shape is drawn in code for the menu bar, panel and pill: see `Mark` in `Sources/Murmur/Brand.swift`.
 
 ## Privacy
 
-- Audio never leaves the Mac. With polish on, the transcript is sent to Anthropic's API; with polish off, nothing is sent.
-- Audio and transcripts are kept in memory only, never written to disk or logged.
+- Audio never leaves the Mac. Transcripts go to Anthropic's API only if polish or "Apply after every dictation" is on, and selected text only when you use a transform.
+- Audio, transcripts and changes are kept in memory only, never written to disk or logged. Usage is saved as daily counts without any text.
+- Browser window titles are used on the Mac to pick a style and aren't stored or sent.
 - The API key is stored in the login keychain.
