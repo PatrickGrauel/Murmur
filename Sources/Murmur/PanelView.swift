@@ -108,7 +108,7 @@ struct PanelView: View {
         }
     }
 
-    private var pillSwitch: some View {
+    @ViewBuilder private var pillSwitch: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Show recording pill").font(.headline)
@@ -118,6 +118,14 @@ struct PanelView: View {
             Spacer()
             Toggle("Show recording pill", isOn: $settings.showsPill)
                 .toggleStyle(.switch).labelsHidden().tint(.brandTeal)
+        }
+        if settings.showsPill {
+            Picker("Pill look", selection: $settings.pillLook) {
+                ForEach(PillLook.allCases, id: \.self) { Text($0.name) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .buttonSizing(.flexible)
         }
     }
 

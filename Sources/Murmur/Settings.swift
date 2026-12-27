@@ -17,6 +17,8 @@ final class Settings {
         didSet { UserDefaults.standard.set(showsPill, forKey: "showsPill") }
     }
 
+    var pillLook = stored("pillLook") ?? PillLook.glass { didSet { store(pillLook, "pillLook") } }
+
     /// Counts of words, tokens and cost. Never contains text.
     private(set) var usage: UsageLog = decoded("usage") ?? UsageLog() { didSet { encode(usage, "usage") } }
     var hasCap = UserDefaults.standard.bool(forKey: "hasCap") { didSet { UserDefaults.standard.set(hasCap, forKey: "hasCap") } }

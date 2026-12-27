@@ -7,10 +7,11 @@ struct VoiceBars: View {
     enum Motion { case voice(LevelMeter), working, done }
 
     let motion: Motion
+    var color = Color.brandIvory
     @State private var field = BarField()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    static let barWidth = 3.0, gap = 3.0, height = 22.0
+    static let barWidth = 2.0, gap = 2.0, height = 14.0
 
     var body: some View {
         TimelineView(.animation) { _ in
@@ -23,7 +24,7 @@ struct VoiceBars: View {
                                       width: Self.barWidth, height: height)
                     context.fill(
                         Capsule().path(in: rect),
-                        with: .color(Color.brandIvory.mix(with: .brandCoral, by: bar.warmth).opacity(bar.opacity)))
+                        with: .color(color.mix(with: .brandCoral, by: bar.warmth).opacity(bar.opacity)))
                 }
             }
         }

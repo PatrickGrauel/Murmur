@@ -2,6 +2,15 @@ import AppKit
 import MurmurCore
 import SwiftUI
 
+enum PillLook: String, CaseIterable {
+    case glass, black, light
+
+    var name: String { rawValue.capitalized }
+
+    /// For text and bars.
+    var foreground: Color { self == .light ? .brandInk : .white }
+}
+
 /// What the pill shows. Views only read this; `RecordingPill` changes it.
 @MainActor @Observable
 final class PillModel {
@@ -13,6 +22,7 @@ final class PillModel {
     /// Recording hands-free, until fn is pressed.
     var isLocked = false
     var isVisible = false
+    var look = PillLook.glass
 }
 
 struct PillView: View {
@@ -24,41 +34,38 @@ struct PillView: View {
             Spacer()
             if model.isVisible {
                 content
-                    .padding(.horizontal, 16)
-                    .frame(height: 40)
-                    .background(Color.brandInk.gradient, in: .capsule)
-                    .overlay { Capsule().strokeBorder(.white.opacity(0.14)) }
-                    .shadow(color: .black.opacity(0.3), radius: 10, y: 4)
+                    .padding(.horizontal, 11)
+                    .frame(height: 26)
+                    .modifier(PillSurface(look: model.look))
                     .transition(reduceMotion
                         ? .opacity : .scale(scale: 0.5, anchor: .bottom).combined(with: .opacity).combined(with: .offset(y: 14)))
             }
         }
         .padding(.bottom, 20)
         .frame(width: RecordingPill.size.width, height: RecordingPill.size.height)
-        .environment(\.colorScheme, .dark)
+        .environment(\.colorScheme, model.look == .light ? .light : .dark)
     }
 
     @ViewBuilder private var content: some View {
         if case .message(let text) = model.phase {
             HStack(spacing: 7) {
                 Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Color.brandCoral)
-                Text(text).foregroundStyle(Color.brandIvory).lineLimit(1)
+                Text(text).foregroundStyle(model.look.foreground).lineLimit(1)
             }
-            .font(.system(size: 12.5, weight: .medium))
+            .font(.system(size: 11.5, weight: .medium))
         } else {
             // One view for all three motions, so the bars morph instead of being replaced.
-            HStack(spacing: 10) {
-                VoiceBars(motion: motion)
+            HStack(spacing: 7) {
+                VoiceBars(motion: motion, color: model.look.foreground)
                 if case .recording(_, let language) = model.phase {
                     Text(language.shortName)
-                        .font(.system(size: 10.5, weight: .semibold, design: .rounded))
-                        .foregroundStyle(Color.brandIvory.opacity(0.6))
+                        .font(.system(size: 9.5, weight: .semibold, design: .rounded))
+                        .foregroundStyle(model.look.foreground.opacity(0.85))
                         .transition(.opacity)
                     if model.isLocked {
-                        HStack(spacing: 5) {
-                            KeyCap("fn")
-                            Text("to stop").font(.system(size: 11.5)).foregroundStyle(Color.brandIvory.opacity(0.8))
-                        }
+                        Text("fn to stop")
+                            .font(.system(size: 10.5, weight: .medium))
+                            .foregroundStyle(model.look.foreground.opacity(0.85))
                         .transition(.opacity)
                     }
                 }
@@ -72,6 +79,27 @@ struct PillView: View {
         case .working: .working
         case .done, .message: .done
         }
+    }
+}
+
+private struct PillSurface: ViewModifier {
+    let look: PillLook
+
+    func body(content: Content) -> some View {
+        switch look {
+        case .glass:
+            // The slight tint keeps white text readable over a white page.
+            content.glassEffect(.clear.tint(.black.opacity(0.35)), in: .capsule)
+        case .black: solid(content, .black, border: .white.opacity(0.16))
+        case .light: solid(content, .white, border: .black.opacity(0.1))
+        }
+    }
+
+    private func solid(_ content: Content, _ fill: Color, border: Color) -> some View {
+        content
+            .background(fill, in: .capsule)
+            .overlay { Capsule().strokeBorder(border) }
+            .shadow(color: .black.opacity(0.25), radius: 7, y: 3)
     }
 }
 
@@ -98,6 +126,21 @@ final class RecordingPill {
         panel.hidesOnDeactivate = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         panel.contentView = NSHostingView(rootView: PillView(model: model))
+        followLook()
+    }
+
+    /// Shows the pill for a moment when another look is chosen.
+    private func followLook() {
+        withObservationTracking { model.look = settings.pillLook } onChange: { [weak self] in
+            Task { @MainActor in
+                guard let self else { return }
+                self.followLook()
+                if !self.model.isVisible {
+                    self.present(.done)
+                    self.hide(after: .milliseconds(1500))
+                }
+            }
+        }
     }
 
     func show(_ feedback: DictationController.Feedback) {
