@@ -44,7 +44,7 @@ struct LanguagesPage: View {
                 .font(.system(size: 11, weight: .semibold, design: .rounded))
                 .foregroundStyle(Color.brandIvory)
                 .frame(width: 34, height: 22)
-                .background(Color.brandTeal, in: .rect(cornerRadius: 6))
+                .background(Color.selection, in: .rect(cornerRadius: 6))
             Text(language.fullName)
             Spacer()
             if dictation.downloading == language {

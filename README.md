@@ -58,7 +58,9 @@ The first time you use a language, macOS may need to download its speech model. 
 
 While you speak, a pill at the bottom of the screen moves with your voice and shows the language it's listening for. It sways while the text is being prepared, then settles into the Murmur logo when the text is in. If something went wrong, the pill says what.
 
-Choose between a glass, black and light pill in the panel. To hide it, turn off **Show recording pill**. The menu bar icon still shows when you're recording, and problems still appear in the pill.
+**Theme** in the panel changes the panel, the settings window and the recording pill: light, black, glass, or auto to follow your Mac.
+
+To hide the pill, turn off **Show recording pill** in the panel. The menu bar icon still shows when you're recording, and problems still appear in the pill.
 
 The menu bar icon is an M when idle, a gold wave that follows your voice while recording, and a row of dots while working.
 

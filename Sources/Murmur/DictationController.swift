@@ -8,7 +8,7 @@ final class DictationController {
 
     /// Moments the recording pill reacts to.
     enum Feedback {
-        case recording(LevelMeter, Language), locked, working, done, cancelled, message(String)
+        case recording(LevelMeter, Language), working, done, cancelled, message(String)
     }
 
     private struct Recording {
@@ -66,9 +66,8 @@ final class DictationController {
 
     func handle(_ action: HotkeyTracker.Action) {
         switch action {
-        case .none: break
+        case .none, .lock: break
         case .start: start()
-        case .lock: if recording != nil { onFeedback?(.locked) }
         case .stop: finish()
         case .cancel: cancel()
         }

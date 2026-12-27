@@ -144,7 +144,7 @@ struct StylePage: View {
             Picker("Kind of app", selection: $context) {
                 ForEach(WritingContext.allCases, id: \.self) { Text($0.title) }
             }
-            .pickerStyle(.segmented)
+            .pickerStyle(.segmented).tint(.selection)
             .labelsHidden()
             .buttonSizing(.flexible)
             .controlSize(.large)
@@ -190,7 +190,7 @@ private struct StyleCard: View {
                     .padding(.horizontal, 12)
                     .padding(.vertical, 10)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color.brandTeal, in: .rect(
+                    .background(Color.selection, in: .rect(
                         topLeadingRadius: 14, bottomLeadingRadius: 14, bottomTrailingRadius: 4, topTrailingRadius: 14))
             }
             .padding(16)

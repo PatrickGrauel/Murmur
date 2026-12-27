@@ -12,12 +12,13 @@ final class Settings {
     }
     var model = stored("model") ?? ClaudeModel.haiku { didSet { store(model, "model") } }
 
+    var theme = stored("theme") ?? Theme.auto { didSet { store(theme, "theme") } }
+
     /// Whether the pill follows a recording at the bottom of the screen. Problems show there either way.
     var showsPill = UserDefaults.standard.object(forKey: "showsPill") as? Bool ?? true {
         didSet { UserDefaults.standard.set(showsPill, forKey: "showsPill") }
     }
 
-    var pillLook = stored("pillLook") ?? PillLook.glass { didSet { store(pillLook, "pillLook") } }
 
     /// Counts of words, tokens and cost. Never contains text.
     private(set) var usage: UsageLog = decoded("usage") ?? UsageLog() { didSet { encode(usage, "usage") } }

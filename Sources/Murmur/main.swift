@@ -43,7 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hotkey.start()
         if !Permissions.accessibility { startHotkeyOnceAllowed() }
         // On first launch, show what's needed instead of a silent icon.
-        if !Permissions.allGranted { status.toggle() }
+        if !Permissions.allGranted { status.openAfterLaunch() }
     }
 
     /// Keeps track of the app in front, for when a dictation starts from Murmur's own panel.

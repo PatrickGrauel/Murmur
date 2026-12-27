@@ -23,7 +23,7 @@ struct ModelPicker: View {
             Picker("Model", selection: $settings.model) {
                 ForEach(ClaudeModel.allCases, id: \.self) { Text($0.name) }
             }
-            .pickerStyle(.segmented)
+            .pickerStyle(.segmented).tint(.selection)
             .labelsHidden()
             .fixedSize()
         }
@@ -115,14 +115,8 @@ private struct WordChart: View {
     let usage: UsageLog
     @State private var period = UsageLog.Period.day
     @State private var selection: String?
-    @Environment(\.colorScheme) private var colorScheme
 
     private struct Column: Identifiable { let id: String, title: String, words: Int }
-
-    /// Teal steps checked for contrast against the light and dark window background.
-    private var barColor: Color {
-        colorScheme == .dark ? Color(red: 0.071, green: 0.659, blue: 0.612) : Color(red: 0, green: 0.549, blue: 0.494)
-    }
 
     var body: some View {
         let columns = columns
@@ -135,14 +129,14 @@ private struct WordChart: View {
                     Text("Weeks").tag(UsageLog.Period.week)
                     Text("Months").tag(UsageLog.Period.month)
                 }
-                .pickerStyle(.segmented)
+                .pickerStyle(.segmented).tint(.selection)
                 .labelsHidden()
                 .fixedSize()
             }
             Chart(columns) { column in
                 BarMark(x: .value("Period", column.id), y: .value("Words", column.words), width: .ratio(0.6))
                     .clipShape(.rect(topLeadingRadius: 4, topTrailingRadius: 4))
-                    .foregroundStyle(barColor.opacity(selection == nil || selection == column.id ? 1 : 0.45))
+                    .foregroundStyle(Color.chartBar.opacity(selection == nil || selection == column.id ? 1 : 0.45))
                 if selection == column.id {
                     RuleMark(x: .value("Period", column.id))
                         .foregroundStyle(.clear)
@@ -211,12 +205,12 @@ private struct CapCard: View {
                     .disabled(!settings.hasCap)
                     .onChange(of: settings.cap) { if settings.cap < 0 { settings.cap = 0 } }
                 Toggle("Monthly spending cap", isOn: $settings.hasCap)
-                    .toggleStyle(.switch).labelsHidden().tint(.brandTeal)
+                    .toggleStyle(.switch).labelsHidden().tint(.brandCoral)
             }
             if settings.hasCap {
                 let spent = settings.usage.totals(.month).cost
                 ProgressView(value: min(spent, settings.cap), total: max(settings.cap, 0.0001))
-                    .tint(settings.isCapReached ? .brandCoral : .brandTeal)
+                    .tint(settings.isCapReached ? .brandCoral : .selection)
                 HStack(spacing: 6) {
                     if settings.isCapReached {
                         Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Color.brandCoral)

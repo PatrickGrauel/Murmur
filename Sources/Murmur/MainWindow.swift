@@ -24,6 +24,17 @@ final class MainWindow {
             rootView: MainView(settings: settings, dictation: dictation, navigation: navigation))
         window.setContentSize(CGSize(width: 860, height: 600))
         window.center()
+        followTheme(of: settings)
+    }
+
+    private func followTheme(of settings: Settings) {
+        withObservationTracking {
+            window.appearance = settings.theme.appearance
+            window.isOpaque = settings.theme != .glass
+            window.backgroundColor = settings.theme == .glass ? .clear : .windowBackgroundColor
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.followTheme(of: settings) }
+        }
     }
 
     func open(_ page: MainView.Page) {
@@ -79,7 +90,7 @@ struct MainView: View {
                 .padding(32)
                 .frame(maxWidth: .infinity)
             }
-            .background(Color(nsColor: .windowBackgroundColor))
+            .background { ThemeBackground(theme: settings.theme) }
         }
         .ignoresSafeArea()
     }
@@ -99,7 +110,7 @@ struct MainView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 7)
-                        .background(Color.brandIvory.opacity(navigation.page == page ? 0.14 : 0), in: .rect(cornerRadius: 8))
+                        .background(Color.primary.opacity(navigation.page == page ? 0.1 : 0), in: .rect(cornerRadius: 8))
                         .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
@@ -107,11 +118,10 @@ struct MainView: View {
             }
             Spacer()
         }
-        .foregroundStyle(Color.brandIvory)
         .padding(.horizontal, 12)
         .padding(.top, 52)
         .frame(width: 184)
-        .background(LinearGradient(colors: [.brandTeal, .brandInk], startPoint: .top, endPoint: .bottom))
+        .background { ThemeBackground(theme: settings.theme, solid: .sidebar) }
     }
 }
 

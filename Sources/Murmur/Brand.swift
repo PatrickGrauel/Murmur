@@ -2,13 +2,24 @@ import AppKit
 import SwiftUI
 
 extension Color {
-    static let brandInk = Color(red: 0.03, green: 0.13, blue: 0.145)
-    static let brandTeal = Color(red: 0.08, green: 0.32, blue: 0.318)
+    static let brandInk = Color(white: 0.09)
     static let brandIvory = Color(red: 0.953, green: 0.945, blue: 0.906)
     static let brandCoral = Color(red: 1, green: 0.498, blue: 0.361)
+    /// Behind everything in the panel and window.
+    static let surface = adaptive(light: NSColor(white: 0.985, alpha: 1), dark: NSColor(white: 0.075, alpha: 1))
+    static let sidebar = adaptive(light: NSColor(white: 0.95, alpha: 1), dark: NSColor(white: 0.045, alpha: 1))
+    /// Selected segments and message bubbles. Neutral, so coral stays the only accent.
+    static let selection = adaptive(light: NSColor(white: 0.38, alpha: 1), dark: NSColor(white: 0.29, alpha: 1))
+    /// Coral steps checked for contrast against the light and dark surface.
+    static let chartBar = adaptive(light: NSColor(red: 0.839, green: 0.353, blue: 0.227, alpha: 1),
+                                   dark: NSColor(red: 0.91, green: 0.412, blue: 0.29, alpha: 1))
     static let brandGold = Color(red: 1, green: 0.773, blue: 0.29)
     /// Gold that stays readable on a light menu bar.
     static let brandDeepGold = Color(red: 0.7, green: 0.46, blue: 0)
+}
+
+private func adaptive(light: NSColor, dark: NSColor) -> Color {
+    Color(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light })
 }
 
 /// A vertical bar; 0 is the top of the mark and 1 the bottom.
@@ -62,7 +73,7 @@ extension Bar {
 
 struct MarkView: View {
     var height: Double
-    var color = Color.brandIvory
+    var color = Color.primary
 
     var body: some View {
         Canvas { context, size in

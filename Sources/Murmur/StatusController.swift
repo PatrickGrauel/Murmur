@@ -23,6 +23,13 @@ final class StatusController: NSObject {
         item.button?.target = self
         item.button?.action = #selector(toggle)
         show(.idle)
+        followTheme(of: settings)
+    }
+
+    private func followTheme(of settings: Settings) {
+        withObservationTracking { popover.appearance = settings.theme.appearance } onChange: { [weak self] in
+            Task { @MainActor in self?.followTheme(of: settings) }
+        }
     }
 
     func show(_ state: DictationController.State) {
@@ -68,6 +75,14 @@ final class StatusController: NSObject {
         NSApp.activate(ignoringOtherApps: true)
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()
+    }
+
+    /// A panel opened while the app is still launching closes again right away, so this waits a moment.
+    func openAfterLaunch() {
+        Task {
+            try? await Task.sleep(for: .milliseconds(600))
+            if !popover.isShown { toggle() }
+        }
     }
 
     func close() { popover.performClose(nil) }

@@ -2,10 +2,8 @@ import AppKit
 import MurmurCore
 import SwiftUI
 
-enum PillLook: String, CaseIterable {
+enum PillLook {
     case glass, black, light
-
-    var name: String { rawValue.capitalized }
 
     /// For text and bars.
     var foreground: Color { self == .light ? .brandInk : .white }
@@ -19,8 +17,6 @@ final class PillModel {
     }
 
     var phase = Phase.working
-    /// Recording hands-free, until fn is pressed.
-    var isLocked = false
     var isVisible = false
     var look = PillLook.glass
 }
@@ -62,12 +58,6 @@ struct PillView: View {
                         .font(.system(size: 9.5, weight: .semibold, design: .rounded))
                         .foregroundStyle(model.look.foreground.opacity(0.85))
                         .transition(.opacity)
-                    if model.isLocked {
-                        Text("fn to stop")
-                            .font(.system(size: 10.5, weight: .medium))
-                            .foregroundStyle(model.look.foreground.opacity(0.85))
-                        .transition(.opacity)
-                    }
                 }
             }
         }
@@ -111,7 +101,6 @@ final class RecordingPill {
     let model = PillModel()
     private let settings: Settings
     private let panel: NSPanel
-    private var recordingPhase: PillModel.Phase?
     private var change: Task<Void, any Error>?
 
     init(settings: Settings) {
@@ -129,13 +118,13 @@ final class RecordingPill {
         followLook()
     }
 
-    /// Shows the pill for a moment when another look is chosen.
+    /// Shows the pill for a moment when another theme is chosen.
     private func followLook() {
-        withObservationTracking { model.look = settings.pillLook } onChange: { [weak self] in
+        withObservationTracking { model.look = settings.theme.pillLook } onChange: { [weak self] in
             Task { @MainActor in
                 guard let self else { return }
                 self.followLook()
-                if !self.model.isVisible {
+                if self.settings.showsPill, !self.model.isVisible {
                     self.present(.done)
                     self.hide(after: .milliseconds(1500))
                 }
@@ -152,15 +141,10 @@ final class RecordingPill {
         switch feedback {
         case .recording(let meter, let language):
             // fn is also used with other keys, like the arrows, which shouldn't flash the pill.
-            model.isLocked = false
-            recordingPhase = .recording(meter, language)
             change = Task {
                 try await Task.sleep(for: .milliseconds(130))
                 present(.recording(meter, language))
             }
-        case .locked:
-            // May arrive before the delayed pill above, whose change was just cancelled.
-            if let recordingPhase { present(recordingPhase, isLocked: true) }
         case .working: present(.working)
         case .done:
             present(.done)
@@ -172,7 +156,7 @@ final class RecordingPill {
         }
     }
 
-    private func present(_ phase: PillModel.Phase, isLocked: Bool = false) {
+    private func present(_ phase: PillModel.Phase) {
         if !panel.isVisible {
             // The screen that has keyboard focus, just above the Dock.
             guard let area = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame else { return }
@@ -180,8 +164,9 @@ final class RecordingPill {
             panel.orderFrontRegardless()
         }
         withAnimation(.spring(duration: 0.32, bounce: 0.28)) {
+            // Looked up every time, because Auto follows the Mac's light or dark mode.
+            model.look = settings.theme.pillLook
             model.phase = phase
-            model.isLocked = isLocked
             model.isVisible = true
         }
     }

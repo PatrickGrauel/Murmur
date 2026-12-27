@@ -42,6 +42,8 @@ struct PanelView: View {
                 }
                 .padding(.horizontal, -8)
                 Divider()
+                themePicker
+                Divider()
                 pillSwitch
                 if let text = dictation.lastDictation {
                     Divider()
@@ -53,6 +55,8 @@ struct PanelView: View {
             .padding(16)
         }
         .frame(width: 320)
+        // Continues into the popover's arrow.
+        .background { ThemeBackground(theme: settings.theme).ignoresSafeArea() }
         .task {
             // Permissions are changed in System Settings, which doesn't notify other apps.
             while !Task.isCancelled {
@@ -93,7 +97,7 @@ struct PanelView: View {
         .labelsHidden()
         .buttonSizing(.flexible)
         // More than three don't fit side by side.
-        if settings.languages.count > 3 { picker.pickerStyle(.menu) } else { picker.pickerStyle(.segmented) }
+        if settings.languages.count > 3 { picker.pickerStyle(.menu) } else { picker.pickerStyle(.segmented).tint(.selection) }
     }
 
     private var fnHint: some View {
@@ -108,7 +112,19 @@ struct PanelView: View {
         }
     }
 
-    @ViewBuilder private var pillSwitch: some View {
+    private var themePicker: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Theme").font(.headline)
+            Picker("Theme", selection: $settings.theme) {
+                ForEach(Theme.allCases, id: \.self) { Text($0.name) }
+            }
+            .pickerStyle(.segmented).tint(.selection)
+            .labelsHidden()
+            .buttonSizing(.flexible)
+        }
+    }
+
+    private var pillSwitch: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Show recording pill").font(.headline)
@@ -117,15 +133,7 @@ struct PanelView: View {
             }
             Spacer()
             Toggle("Show recording pill", isOn: $settings.showsPill)
-                .toggleStyle(.switch).labelsHidden().tint(.brandTeal)
-        }
-        if settings.showsPill {
-            Picker("Pill look", selection: $settings.pillLook) {
-                ForEach(PillLook.allCases, id: \.self) { Text($0.name) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .buttonSizing(.flexible)
+                .toggleStyle(.switch).labelsHidden().tint(.brandCoral)
         }
     }
 
@@ -168,18 +176,13 @@ private struct Hero: View {
                 Text("Murmur").font(.system(size: 17, weight: .semibold, design: .rounded))
                 instruction
                     .font(.system(size: 12.5))
-                    .foregroundStyle(Color.brandIvory.opacity(0.8))
+                    .foregroundStyle(Color.secondary)
             }
             Spacer(minLength: 0)
         }
-        .foregroundStyle(Color.brandIvory)
         .padding(.horizontal, 20)
-        .padding(.vertical, 22)
-        .background {
-            // Continues into the popover's arrow.
-            LinearGradient(colors: [.brandTeal, .brandInk], startPoint: .top, endPoint: .bottom)
-                .ignoresSafeArea(edges: .top)
-        }
+        .padding(.top, 22)
+        .padding(.bottom, 8)
     }
 
     @ViewBuilder private var instruction: some View {
@@ -250,7 +253,7 @@ private struct PolishSection: View {
                 }
             }
             .toggleStyle(.switch)
-            .tint(.brandTeal)
+            .tint(.brandCoral)
 
             if settings.polish {
                 if isEditing { editor } else {
@@ -291,7 +294,7 @@ private struct PolishSection: View {
                 Button("Cancel", action: close)
                 Button("Save", action: save)
                     .buttonStyle(.borderedProminent)
-                    .tint(.brandTeal)
+                    .tint(.selection)
                     .disabled(trimmed.isEmpty)
             }
             .controlSize(.small)

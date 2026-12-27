@@ -11,7 +11,7 @@ struct TransformsPage: View {
         VStack(alignment: .leading, spacing: 22) {
             PageHeader(title: "Transforms",
                        detail: "Select text in any app and press a shortcut. Claude rewrites it in place.") {
-                Toggle("Transforms", isOn: $settings.transformsOn).toggleStyle(.switch).labelsHidden().tint(.brandTeal)
+                Toggle("Transforms", isOn: $settings.transformsOn).toggleStyle(.switch).labelsHidden().tint(.brandCoral)
             }
 
             Group {
@@ -23,7 +23,7 @@ struct TransformsPage: View {
                     Button("Reset to Defaults…") { isConfirmingReset = true }
                     Button("New Transform", systemImage: "plus", action: create)
                         .buttonStyle(.borderedProminent)
-                        .tint(.brandTeal)
+                        .tint(.selection)
                 }
 
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14, alignment: .top), count: 3), spacing: 14) {
@@ -62,7 +62,7 @@ struct TransformsPage: View {
             .fixedSize()
             .disabled(!settings.autoApply)
             Toggle("Apply after every dictation", isOn: $settings.autoApply)
-                .toggleStyle(.switch).labelsHidden().tint(.brandTeal)
+                .toggleStyle(.switch).labelsHidden().tint(.brandCoral)
                 .disabled(settings.transforms.isEmpty)
         }
         .padding(16)
@@ -159,7 +159,7 @@ struct TransformEditor: View {
                     dismiss()
                 }
                 .keyboardShortcut(.defaultAction)
-                .tint(.brandTeal)
+                .tint(.selection)
                 .disabled(!isComplete)
             }
         }
