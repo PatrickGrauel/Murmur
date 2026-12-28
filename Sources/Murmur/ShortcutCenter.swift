@@ -35,7 +35,7 @@ final class ShortcutCenter {
     /// Keeps the shortcuts in step with the settings.
     func follow(_ settings: Settings) {
         withObservationTracking {
-            register(settings.transformsOn ? settings.transforms : nil)
+            register(settings.transformsOn && !settings.isChoosingShortcut ? settings.transforms : nil)
         } onChange: { [weak self] in
             Task { @MainActor in self?.follow(settings) }
         }

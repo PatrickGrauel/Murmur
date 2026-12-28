@@ -7,6 +7,11 @@ enum Permissions {
     /// Needed to notice fn in other apps and to press Cmd+V there.
     static var accessibility: Bool { AXIsProcessTrusted() }
 
+    /// Needed only for screen captures, so it isn't part of `allGranted`.
+    static var screenRecording: Bool { CGPreflightScreenCaptureAccess() }
+
+    static func requestScreenRecording() { CGRequestScreenCaptureAccess() }
+
     static var allGranted: Bool { microphone && accessibility }
 
     /// Shows the system prompts for anything not decided yet.

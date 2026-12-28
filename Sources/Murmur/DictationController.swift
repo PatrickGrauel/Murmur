@@ -8,7 +8,7 @@ final class DictationController {
 
     /// Moments the recording pill reacts to.
     enum Feedback {
-        case recording(LevelMeter, Language), working, done, cancelled, message(String)
+        case recording(LevelMeter, Language), working, done, cancelled, copied(String), message(String)
     }
 
     private struct Recording {

@@ -42,7 +42,7 @@ struct PanelView: View {
                     PageButton(page: .dictionary, detail: "Names and words to get right", open: openWindow)
                     PageButton(page: .transforms, detail: "Rewrite selected text with ⌥1, ⌥2, ⌥3", open: openWindow)
                     PageButton(page: .usage, detail: usageSummary, open: openWindow)
-                    PageButton(page: .settings, detail: "Theme and recording pill", open: openWindow)
+                    PageButton(page: .settings, detail: "Theme, pill and screen capture", open: openWindow)
                 }
                 .padding(.horizontal, -8)
                 if let text = dictation.lastDictation {

@@ -5,6 +5,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let settings = Settings()
     private let hotkey = HotkeyMonitor()
     private let shortcuts = ShortcutCenter()
+    private let captureKeys = CaptureKeyTap()
     private var status: StatusController?
     private var pill: RecordingPill?
     private var question: SuggestionPanel?
@@ -31,6 +32,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         dictation.onSuggestion = { question.show($0) }
         hotkey.isRecording = { dictation.state == .recording }
         hotkey.onAction = { dictation.handle($0) }
+        let capture = ScreenCapture(settings: settings)
+        capture.onOutcome = { outcome in
+            // The pill belongs to a running recording.
+            guard dictation.state != .recording else { return }
+            switch outcome {
+            case .reading: pill.show(.working)
+            case .copied(let text): pill.show(.copied(text))
+            case .problem(let text): pill.show(.message(text))
+            }
+        }
+        capture.warmUp()
         shortcuts.onPress = { [settings, hotkey] shortcut in
             hotkey.noteShortcut()
             switch shortcut {
@@ -40,11 +52,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         shortcuts.follow(settings)
+        captureKeys.onPress = { [hotkey] kind in
+            hotkey.noteShortcut()
+            capture.start(kind)
+        }
+        captureKeys.follow(settings)
         rememberTarget(for: dictation)
 
         dictation.prepareLanguage()
         Permissions.request()
         hotkey.start()
+        captureKeys.start()
         if !Permissions.accessibility { startHotkeyOnceAllowed() }
         // On first launch, show what's needed instead of a silent icon.
         if !Permissions.allGranted { status.openAfterLaunch() }
@@ -67,6 +85,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task {
             while !Permissions.accessibility { try? await Task.sleep(for: .seconds(2)) }
             hotkey.start()
+            captureKeys.start()
         }
     }
 

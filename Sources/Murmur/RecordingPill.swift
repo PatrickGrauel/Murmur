@@ -13,7 +13,7 @@ enum PillLook {
 @MainActor @Observable
 final class PillModel {
     enum Phase {
-        case recording(LevelMeter, Language), working, done, message(String)
+        case recording(LevelMeter, Language), working, done, copied(String), message(String)
     }
 
     var phase = Phase.working
@@ -43,13 +43,10 @@ struct PillView: View {
     }
 
     @ViewBuilder private var content: some View {
-        if case .message(let text) = model.phase {
-            HStack(spacing: 7) {
-                Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Color.brandCoral)
-                Text(text).foregroundStyle(model.look.foreground).lineLimit(1)
-            }
-            .font(.system(size: 11.5, weight: .medium))
-        } else {
+        switch model.phase {
+        case .message(let text): label(text, symbol: "exclamationmark.circle.fill")
+        case .copied(let text): label(text, symbol: "checkmark.circle.fill")
+        case .recording, .working, .done:
             // One view for all three motions, so the bars morph instead of being replaced.
             HStack(spacing: 7) {
                 VoiceBars(motion: motion, color: model.look.foreground)
@@ -63,11 +60,19 @@ struct PillView: View {
         }
     }
 
+    private func label(_ text: String, symbol: String) -> some View {
+        HStack(spacing: 7) {
+            Image(systemName: symbol).foregroundStyle(Color.brandCoral)
+            Text(text).foregroundStyle(model.look.foreground).lineLimit(1)
+        }
+        .font(.system(size: 11.5, weight: .medium))
+    }
+
     private var motion: VoiceBars.Motion {
         switch model.phase {
         case .recording(let meter, _): .voice(meter)
         case .working: .working
-        case .done, .message: .done
+        case .done, .copied, .message: .done
         }
     }
 }
@@ -150,6 +155,9 @@ final class RecordingPill {
             present(.done)
             hide(after: .milliseconds(750))
         case .cancelled: hide(after: .zero)
+        case .copied(let text):
+            present(.copied(text))
+            hide(after: .milliseconds(1500))
         case .message(let text):
             present(.message(text))
             hide(after: .seconds(3))

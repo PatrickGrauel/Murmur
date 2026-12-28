@@ -19,6 +19,12 @@ final class Settings {
         didSet { UserDefaults.standard.set(showsPill, forKey: "showsPill") }
     }
 
+    /// A capture without a shortcut is turned off.
+    var captureShortcuts: [CaptureKind: KeyShortcut] = decoded("captureShortcuts") ?? CaptureKind.defaultShortcuts {
+        didSet { encode(captureShortcuts, "captureShortcuts") }
+    }
+    /// While true, Murmur's shortcuts are off, so that any keys can be pressed to choose one.
+    var isChoosingShortcut = false
 
     /// Counts of words, tokens and cost. Never contains text.
     private(set) var usage: UsageLog = decoded("usage") ?? UsageLog() { didSet { encode(usage, "usage") } }
@@ -123,6 +129,12 @@ final class Settings {
     }
 
     // MARK: Transforms
+
+    /// Whether a transform, or showing the last change, already has these keys.
+    func usesForTransforms(_ shortcut: KeyShortcut) -> Bool {
+        guard transformsOn, shortcut.modifiers.isSubset(of: [.leftOption, .rightOption]) else { return false }
+        return shortcut.key == "O" || transforms.contains { $0.digit.map(String.init) == shortcut.key }
+    }
 
     /// Adds or replaces a transform. Its digit is taken away from any other that had it.
     func save(_ transform: Transform) {
