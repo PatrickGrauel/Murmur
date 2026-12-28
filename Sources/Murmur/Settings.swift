@@ -78,6 +78,8 @@ final class Settings {
 
     func countDictation(_ text: String) { usage.addDictation(words: UsageLog.words(in: text)) }
 
+    func countCleanup(of text: String, by model: TextModel) { usage.addWords(UsageLog.words(in: text), cleanedBy: model) }
+
     func count(_ tokens: TokenUsage) { usage.add(tokens) }
 
     func countSpeech(seconds: Double) { usage.addSpeech(seconds: seconds) }

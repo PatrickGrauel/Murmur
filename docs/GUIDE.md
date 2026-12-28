@@ -67,7 +67,7 @@ The left Cmd key matters: Murmur keeps left Cmd+D and left Cmd+S from other apps
 
 ## Usage and cost
 
-The Usage page shows requests, tokens and cost for each model, for today, this week, this month or in total. OpenAI speech recognition has its own line, in minutes. Older counts that weren't split by model are shown as **Earlier, any model**.
+The Usage page shows requests, tokens and cost for each model, for today, this week, this month or in total. OpenAI speech recognition (`gpt-transcribe`) has its own line with the length of your recordings, counted in seconds, because it's billed by time and not by tokens. The bars show words or cost over time, with a color for each model. Counts from before Murmur tracked models still count towards the totals at the top and the spending cap, but aren't in the table.
 
 **Reset…** sets all statistics back to zero. The spending cap uses the same counts, so it starts from zero too.
 

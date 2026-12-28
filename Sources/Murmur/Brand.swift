@@ -1,4 +1,5 @@
 import AppKit
+import MurmurCore
 import SwiftUI
 
 extension Color {
@@ -13,6 +14,16 @@ extension Color {
     /// Coral steps checked for contrast against the light and dark surface.
     static let chartBar = adaptive(light: NSColor(red: 0.839, green: 0.353, blue: 0.227, alpha: 1),
                                    dark: NSColor(red: 0.91, green: 0.412, blue: 0.29, alpha: 1))
+    /// One per model, checked for contrast and colour blindness against the cards. Unknown ones are grey.
+    static func model(_ id: String) -> Color {
+        switch UsageLog.modelIDs.firstIndex(of: id) {
+        case 0: chartBar
+        case 1: adaptive(light: NSColor(red: 0.165, green: 0.471, blue: 0.839, alpha: 1), dark: NSColor(red: 0.122, green: 0.435, blue: 0.839, alpha: 1))
+        case 2: adaptive(light: NSColor(red: 0.102, green: 0.604, blue: 0.439, alpha: 1), dark: NSColor(red: 0.0, green: 0.659, blue: 0.533, alpha: 1))
+        case 3: adaptive(light: NSColor(red: 0.353, green: 0.204, blue: 0.722, alpha: 1), dark: NSColor(red: 0.651, green: 0.525, blue: 0.925, alpha: 1))
+        default: .gray
+        }
+    }
     static let brandGold = Color(red: 1, green: 0.773, blue: 0.29)
     /// Gold that stays readable on a light menu bar.
     static let brandDeepGold = Color(red: 0.7, green: 0.46, blue: 0)

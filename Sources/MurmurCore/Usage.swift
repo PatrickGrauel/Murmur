@@ -69,25 +69,27 @@ public struct UsageLog: Codable, Equatable, Sendable {
 
     /// What one model used.
     public struct ModelTotals: Codable, Equatable, Sendable {
-        public var requests = 0, inputTokens = 0, outputTokens = 0, seconds = 0.0, cost = 0.0
+        /// `words` are those of the dictations it cleaned up.
+        public var requests = 0, inputTokens = 0, outputTokens = 0, words = 0, seconds = 0.0, cost = 0.0
 
         static func + (a: ModelTotals, b: ModelTotals) -> ModelTotals {
             ModelTotals(requests: a.requests + b.requests, inputTokens: a.inputTokens + b.inputTokens,
-                        outputTokens: a.outputTokens + b.outputTokens, seconds: a.seconds + b.seconds, cost: a.cost + b.cost)
+                        outputTokens: a.outputTokens + b.outputTokens, words: a.words + b.words, seconds: a.seconds + b.seconds, cost: a.cost + b.cost)
         }
     }
 
     /// A line of the table on the Usage page.
     public struct ModelUse: Identifiable, Equatable, Sendable {
         public let id: String, name: String, totals: ModelTotals
-        /// Counted before Murmur kept track of models, so only the sums are known.
-        public var isEarlier: Bool { id == ModelUse.earlier }
         public var isSpeech: Bool { id == UsageLog.speechModel }
-
-        static let earlier = "earlier"
     }
 
-    private static let speechModel = OpenAITranscriber.model
+    /// Every model in a fixed order, so each keeps its colour in charts.
+    public static let modelIDs = TextModel.allCases.map(\.rawValue) + [speechModel]
+
+    public static func modelName(_ id: String) -> String { TextModel(rawValue: id)?.name ?? id }
+
+    static let speechModel = OpenAITranscriber.model
 
     /// Keyed by local date, like "2026-12-27".
     private var days: [String: Totals] = [:]
@@ -125,29 +127,24 @@ public struct UsageLog: Codable, Equatable, Sendable {
         add(ModelTotals(requests: 1, seconds: seconds, cost: cost), to: Self.speechModel, on: Self.key(date, calendar))
     }
 
+    public static func sum(_ uses: [ModelUse]) -> ModelTotals { uses.map(\.totals).reduce(ModelTotals(), +) }
+
+    /// Adds the words of a dictation to the model that cleaned it up.
+    public mutating func addWords(_ words: Int, cleanedBy model: TextModel, at date: Date = .now, calendar: Calendar = .current) {
+        add(ModelTotals(words: words), to: model.rawValue, on: Self.key(date, calendar))
+    }
+
     private mutating func add(_ totals: ModelTotals, to model: String, on day: String) {
         models[day, default: [:]][model] = (models[day]?[model] ?? ModelTotals()) + totals
     }
 
     /// What each model used, the most expensive first. Without a period, since the beginning.
     public func models(_ period: Period?, containing date: Date = .now, calendar: Calendar = .current) -> [ModelUse] {
-        let keys = period.map { Self.keys($0, containing: date, calendar) } ?? Array(Set(days.keys).union(models.keys))
+        let keys = period.map { Self.keys($0, containing: date, calendar) } ?? Array(models.keys)
         var sums: [String: ModelTotals] = [:]
         for key in keys { sums.merge(models[key] ?? [:], uniquingKeysWith: +) }
-        var uses = sums.map { id, totals in
-            ModelUse(id: id, name: id == Self.speechModel ? Self.speechModel : TextModel(rawValue: id)?.name ?? id, totals: totals)
-        }
-        .sorted { ($0.totals.cost, $1.name) > ($1.totals.cost, $0.name) }
-
-        let all = keys.compactMap { days[$0] }.reduce(Totals(), +)
-        let known = sums.values.reduce(ModelTotals(), +)
-        let earlier = ModelTotals(inputTokens: all.inputTokens - known.inputTokens, outputTokens: all.outputTokens - known.outputTokens,
-                                  cost: max(0, all.cost - known.cost))
-        // Adding fractions leaves tiny differences, so small costs alone don't count.
-        if earlier.inputTokens > 0 || earlier.cost > 0.000001 {
-            uses.append(ModelUse(id: ModelUse.earlier, name: "Earlier, any model", totals: earlier))
-        }
-        return uses
+        return sums.map { id, totals in ModelUse(id: id, name: Self.modelName(id), totals: totals) }
+            .sorted { ($0.totals.cost, $1.name) > ($1.totals.cost, $0.name) }
     }
 
     public var total: Totals { days.values.reduce(Totals(), +) }
@@ -187,5 +184,18 @@ public struct UsageLog: Codable, Equatable, Sendable {
     private static func key(_ date: Date, _ calendar: Calendar) -> String {
         let parts = calendar.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+    }
+}
+
+extension UsageLog.ModelTotals {
+    /// Counts added in later versions are missing from older logs.
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(requests: try values.decodeIfPresent(Int.self, forKey: .requests) ?? 0,
+                  inputTokens: try values.decodeIfPresent(Int.self, forKey: .inputTokens) ?? 0,
+                  outputTokens: try values.decodeIfPresent(Int.self, forKey: .outputTokens) ?? 0,
+                  words: try values.decodeIfPresent(Int.self, forKey: .words) ?? 0,
+                  seconds: try values.decodeIfPresent(Double.self, forKey: .seconds) ?? 0,
+                  cost: try values.decodeIfPresent(Double.self, forKey: .cost) ?? 0)
     }
 }

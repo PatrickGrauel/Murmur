@@ -264,6 +264,7 @@ final class DictationController {
         }
         if result.error == nil {
             apiProblem = nil
+            settings.countCleanup(of: heard, by: model)
             lastChange = TextChange(title: title, before: heard, after: result.text)
         }
         return result

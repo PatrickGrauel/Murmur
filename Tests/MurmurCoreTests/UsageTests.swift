@@ -64,14 +64,18 @@ struct UsageTests {
         #expect(try JSONDecoder().decode(UsageLog.self, from: JSONEncoder().encode(log)) == log)
     }
 
-    @Test func logsFromBeforeModelsWereCountedStillOpen() throws {
-        let old = #"{"days":{"2026-12-28":{"outputTokens":7809,"dictations":77,"inputTokens":80113,"words":3457,"cost":0.0119158}}}"#
-        var log = try JSONDecoder().decode(UsageLog.self, from: Data(old.utf8))
-        log.add(TokenUsage(model: .haiku, input: 1000, output: 100), at: date(2026, 12, 28), calendar: calendar)
-        let uses = log.models(.day, containing: date(2026, 12, 28), calendar: calendar)
-        #expect(log.total.words == 3457)
-        #expect(uses.map(\.isEarlier) == [false, true])
-        #expect(uses[1].totals.inputTokens == 80113 && abs(uses[1].totals.cost - 0.0119158) < 1e-9)
+    @Test func olderLogsStillOpen() throws {
+        // The first has no models at all, the second no words per model.
+        let first = #"{"days":{"2026-12-28":{"outputTokens":7809,"dictations":77,"inputTokens":80113,"words":3457,"cost":0.0119158}}}"#
+        var log = try JSONDecoder().decode(UsageLog.self, from: Data(first.utf8))
+        let now = date(2026, 12, 28)
+        #expect(log.total.words == 3457 && log.models(nil, calendar: calendar).isEmpty)
+        log.addWords(20, cleanedBy: .haiku, at: now, calendar: calendar)
+        #expect(log.models(.day, containing: now, calendar: calendar).map(\.totals.words) == [20])
+
+        let second = #"{"days":{},"models":{"2026-12-28":{"gpt-6-luna":{"requests":2,"inputTokens":10,"outputTokens":3,"seconds":0,"cost":0.5}}}}"#
+        let uses = try JSONDecoder().decode(UsageLog.self, from: Data(second.utf8)).models(nil)
+        #expect(uses.map(\.name) == ["GPT Luna"] && uses[0].totals.requests == 2 && uses[0].totals.words == 0)
     }
 
     @Test func countsWordsInAnyLanguage() {
