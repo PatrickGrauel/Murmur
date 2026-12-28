@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let shortcuts = ShortcutCenter()
     private var status: StatusController?
     private var pill: RecordingPill?
+    private var question: SuggestionPanel?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = hiddenMenu()
@@ -25,6 +26,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             pill.show(feedback)
         }
+        let question = SuggestionPanel(settings: settings) { dictation.answer($0, add: $1) }
+        self.question = question
+        dictation.onSuggestion = { question.show($0) }
         hotkey.isRecording = { dictation.state == .recording }
         hotkey.onAction = { dictation.handle($0) }
         shortcuts.onPress = { [settings, hotkey] shortcut in

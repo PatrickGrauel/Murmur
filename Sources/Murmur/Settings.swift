@@ -28,6 +28,14 @@ final class Settings {
         didSet { UserDefaults.standard.set(cap, forKey: "cap") }
     }
 
+    /// Names and words that speech recognition gets wrong.
+    private(set) var dictionary: [DictionaryEntry] = decoded("dictionary") ?? [] { didSet { encode(dictionary, "dictionary") } }
+
+    /// Whether to look for corrected words in the text field after pasting.
+    var suggestsWords = UserDefaults.standard.object(forKey: "suggestsWords") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(suggestsWords, forKey: "suggestsWords") }
+    }
+
     private(set) var styles: [WritingContext: WritingStyle] = decoded("styles") ?? [:] { didSet { encode(styles, "styles") } }
     /// Apps the user assigned by hand, by bundle ID.
     private(set) var apps: [String: WritingContext] = decoded("apps") ?? [:] { didSet { encode(apps, "apps") } }
@@ -77,6 +85,17 @@ final class Settings {
     func label(for language: Language) -> String {
         languages.filter { $0.code == language.code }.count > 1 ? language.fullName : language.name
     }
+
+    // MARK: Dictionary
+
+    /// Adds or replaces a word.
+    func save(_ entry: DictionaryEntry) {
+        if let index = dictionary.firstIndex(where: { $0.id == entry.id }) { dictionary[index] = entry } else { dictionary.append(entry) }
+    }
+
+    func learn(_ fix: Fix) { dictionary.learn(fix) }
+
+    func delete(_ entry: DictionaryEntry) { dictionary.removeAll { $0.id == entry.id } }
 
     // MARK: Styles
 

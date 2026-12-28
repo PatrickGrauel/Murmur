@@ -15,6 +15,7 @@ final class DictationController {
         let recorder: Recorder
         let transcript: Task<String, any Error>
         let target: NSRunningApplication?
+        let language: Language
         let style: WritingStyle
         let limit: Task<Void, any Error>
     }
@@ -25,17 +26,25 @@ final class DictationController {
     @ObservationIgnored var fallbackTarget: NSRunningApplication?
     /// One line for the panel about the last problem. Never contains dictated text.
     private(set) var notice: String?
+    /// An account or key problem, until Claude works again or the key changes.
+    private(set) var apiProblem: PolishError.Remedy?
     /// Kept in memory only.
     private(set) var lastDictation: String?
     /// The last thing Claude rewrote. Kept in memory only.
     private(set) var lastChange: TextChange?
     private(set) var downloading: Language?
+    /// Words the user corrected by typing, waiting for a yes or no. Kept in memory only.
+    private(set) var suggestions: [Fix] = [] { didSet { if suggestions.first != oldValue.first { onSuggestion?(suggestions.first) } } }
+    @ObservationIgnored var onSuggestion: ((Fix?) -> Void)?
 
     private let settings: Settings
     private let polisher: Polisher
     private var recording: Recording? { didSet { stateChanged() } }
     private var pending = 0 { didSet { stateChanged() } }
     private var lastPaste: Task<Void, Never>?
+    private let fixes = FixWatcher()
+    /// Lowercased words not to suggest again until Murmur restarts.
+    private var declined: Set<String> = []
 
     init(settings: Settings) {
         self.settings = settings
@@ -98,8 +107,8 @@ final class DictationController {
             self?.finish()
         }
         recording = Recording(
-            recorder: recorder, transcript: transcript, target: target, style: settings.style(for: target),
-            limit: limit)
+            recorder: recorder, transcript: transcript, target: target, language: settings.language,
+            style: settings.style(for: target), limit: limit)
         onFeedback?(.recording(recorder.meter, settings.language))
     }
 
@@ -133,13 +142,37 @@ final class DictationController {
             lastDictation = result.text
             let pasted = await Paster.paste(result.text, into: recording.target) {
                 if let error = result.error, error != .noKey {
-                    report("Pasted without polish: \(error.message)")
+                    report(error, consequence: "Pasted without polish")
                 } else {
                     tell(.done)
                 }
+                if let target = recording.target { watchForFixes(of: result.text, in: target, language: recording.language) }
             }
             if !pasted { report("Couldn't paste. The text is on your clipboard.") }
         }
+    }
+
+    // MARK: Learning words
+
+    /// Learned words only help Claude, so without it there's nothing to look for.
+    private func watchForFixes(of text: String, in app: NSRunningApplication, language: Language) {
+        guard settings.suggestsWords, settings.polish || settings.autoTransform != nil else { return fixes.stop() }
+        fixes.watch(text, in: app, language: language, dictionary: settings.dictionary, declined: declined) { [weak self] fix in
+            guard let self, settings.suggestsWords else { return }
+            // The user went on typing the same word.
+            suggestions = suggestions.filter { $0.heard != fix.heard && $0.word != fix.word } + [fix]
+        }
+    }
+
+    func answer(_ fix: Fix, add: Bool) {
+        if add { settings.learn(fix) } else { declined.insert(fix.word.lowercased()) }
+        suggestions.removeAll { $0.word.lowercased() == fix.word.lowercased() }
+    }
+
+    /// Turning suggestions off also drops what's waiting.
+    func stopSuggesting() {
+        fixes.stop()
+        suggestions = []
     }
 
     /// Rewrites the text selected in the app in front.
@@ -159,8 +192,9 @@ final class DictationController {
             }
             tell(.working)
             let result = await polisher.transform(original, with: transform, model: settings.model, apiKey: Keychain.apiKey)
-            if let error = result.error { return report("Text not changed: \(error.message)") }
+            if let error = result.error { return report(error, consequence: "Text not changed") }
             notice = nil
+            apiProblem = nil
             lastChange = TextChange(title: transform.name, before: original, after: result.text)
             let pasted = await Paster.paste(result.text, into: target) { tell(.done) }
             if !pasted { report("Couldn't paste. The text is on your clipboard.") }
@@ -168,16 +202,18 @@ final class DictationController {
     }
 
     private func text(from transcript: Task<String, any Error>, style: WritingStyle) async -> PolishResult? {
-        let raw: String
-        do { raw = try await transcript.value } catch {
+        let heard: String
+        do { heard = try await transcript.value } catch {
             report("Transcription failed: \(error.localizedDescription)")
             return nil
         }
-        if raw.isEmpty {
+        if heard.isEmpty {
             report("No speech heard")
             return nil
         }
-        settings.countDictation(raw)
+        settings.countDictation(heard)
+        let dictionary = settings.dictionary
+        let raw = dictionary.corrected(heard)
         guard settings.autoTransform != nil || settings.polish else { return PolishResult(text: raw, error: nil) }
         if settings.isCapReached { return PolishResult(text: raw, error: .capReached) }
 
@@ -186,13 +222,29 @@ final class DictationController {
         if let transform = settings.autoTransform {
             title = transform.name
             result = await polisher.transform(
-                raw, with: transform, isTranscript: true, model: settings.model, apiKey: Keychain.apiKey)
+                raw, with: transform, isTranscript: true, dictionary: dictionary, model: settings.model, apiKey: Keychain.apiKey)
         } else {
             title = "Dictation"
-            result = await polisher.polish(raw, style: style, model: settings.model, apiKey: Keychain.apiKey)
+            result = await polisher.polish(
+                raw, style: style, dictionary: dictionary, model: settings.model, apiKey: Keychain.apiKey)
         }
-        if result.error == nil { lastChange = TextChange(title: title, before: raw, after: result.text) }
+        if result.error == nil {
+            apiProblem = nil
+            lastChange = TextChange(title: title, before: heard, after: result.text)
+        }
         return result
+    }
+
+    /// Forgets a problem that was about the old key.
+    func keyChanged() { apiProblem = nil }
+
+    /// Problems that need action get their own card in the panel, which outlasts the next dictation.
+    private func report(_ error: PolishError, consequence: String) {
+        let problem = "\(consequence): \(error.message)"
+        guard let remedy = error.remedy else { return report(problem) }
+        notice = nil
+        apiProblem = remedy
+        tell(.message(problem))
     }
 
     private func report(_ problem: String) {

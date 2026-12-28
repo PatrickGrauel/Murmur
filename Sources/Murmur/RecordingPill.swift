@@ -72,7 +72,7 @@ struct PillView: View {
     }
 }
 
-private struct PillSurface: ViewModifier {
+struct PillSurface: ViewModifier {
     let look: PillLook
 
     func body(content: Content) -> some View {

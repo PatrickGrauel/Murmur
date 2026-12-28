@@ -53,10 +53,12 @@ The first time you use a language, macOS may need to download its speech model. 
 | Rewrite selected text | Option+1 Polish, Option+2 Prompt Engineer, Option+3 Grammar Ninja |
 | See what Claude changed last | Option+O |
 | Change language or model, turn polish on or off | Menu bar icon |
-| Add languages, set styles, edit transforms, see usage, change the theme | Menu bar icon, then the matching row or **+** |
+| Add languages and dictionary words, set styles, edit transforms, see usage, change the theme | Menu bar icon, then the matching row or **+** |
 | Get the last text again | Menu bar icon, then **Copy** under Last dictation |
 
 While you speak, a pill at the bottom of the screen moves with your voice and shows the language it's listening for. It sways while the text is being prepared, then settles into the Murmur logo when the text is in. If something went wrong, the pill says what.
+
+If Claude can't be used because of your account or key (no credit, a spend limit, an invalid or expired key), the panel also shows what to do, until Claude works again or you change the key.
 
 **Theme** under Settings changes the panel, the settings window and the recording pill: light, black, glass, or auto to follow your Mac.
 
@@ -72,6 +74,12 @@ If another dictation app uses fn or the same Option shortcuts, quit it or change
 
 Murmur picks a style by the app in front: personal messages, work messages, email or everything else. For websites it reads the browser window's title. You can assign more apps to a group. Styles are part of polishing, so they need it turned on.
 
+### Dictionary
+
+For names and words that come out wrong. Each has its correct spelling and, optionally, what it's often heard as. Those mishearings are replaced on the Mac every time, even without Claude. Claude also gets the list with each dictation, so it can fix ones you didn't list where the sentence makes the word clear.
+
+Murmur also suggests words. If you fix a name by typing within a minute of dictating it, a question appears at the bottom of the screen: **Add** or **No**. Nothing is saved without your answer, and an unanswered question waits in the menu bar panel. A word added this way is a hint for Claude, not a fixed replacement. This works in apps that let other apps read their text fields; in others nothing happens. Turn it off with **Suggest words I correct** on the Dictionary page.
+
 ### Transforms
 
 While transforms are on, Option+O and the Option+digit keys in use don't type their usual characters. On a German keyboard, Option+2 is “. Change or remove a shortcut by clicking its transform. "Apply after every dictation" runs one transform in place of polishing and styles.
@@ -86,7 +94,8 @@ The app icon is `Resources/AppIcon.icon`, which opens in Icon Composer. The same
 
 ## Privacy
 
-- Audio never leaves the Mac. Transcripts go to Anthropic's API only if polish or "Apply after every dictation" is on, and selected text only when you use a transform.
+- Audio never leaves the Mac. Transcripts go to Anthropic's API only if polish or "Apply after every dictation" is on, and selected text only when you use a transform. Your dictionary goes along with each transcript.
 - Audio, transcripts and changes are kept in memory only, never written to disk or logged. Usage is saved as daily counts without any text.
+- If **Suggest words I correct** is on, Murmur reads the text field you dictated into for up to a minute after pasting. The text is compared on the Mac, kept in memory only and never sent. Password fields are skipped.
 - Browser window titles are used on the Mac to pick a style and aren't stored or sent.
 - The API key is stored in the login keychain.

@@ -74,8 +74,34 @@ struct PolisherTests {
         #expect(StubAPI.request == nil)
     }
 
-    @Test(arguments: [400, 401, 429, 500, 529]) func httpErrorsFallBack(status: Int) async {
-        #expect(await polish(.reply(status, #"{"type":"error"}"#)) == PolishResult(text: raw, error: .http(status)))
+    @Test(arguments: [
+        (400, PolishError.http(400)), (401, .keyRejected), (402, .billing), (403, .notPermitted), (404, .http(404)),
+        (429, .rateLimited), (500, .unavailable(500)), (529, .unavailable(529)),
+    ]) func httpErrorsFallBack(status: Int, error: PolishError) async {
+        #expect(await polish(.reply(status, #"{"type":"error"}"#)) == PolishResult(text: raw, error: error))
+        #expect(await polish(.reply(status, "<html>")) == PolishResult(text: raw, error: error))
+    }
+
+    /// Error messages as documented by Anthropic.
+    @Test(arguments: [
+        (400, "Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.", "", PolishError.outOfCredit),
+        (400, "You have reached your specified API usage limits. You will regain access on 2027-01-01 at 00:00 UTC.", "", .spendLimit),
+        (400, "You have reached your specified workspace API usage limits.", "", .spendLimit),
+        (400, "This API key is not scoped to a workspace, so this request must include the anthropic-workspace-id header", "", .keyNeedsWorkspace),
+        (429, "You have reached your API usage limits", #","details":{"error_code":"enforced_spend_limit_reached"}"#, .spendLimit),
+        (429, "Slow down", #","details":{"error_code":"ramp_limit_exceeded"}"#, .rateLimited),
+    ]) func accountProblemsAreRecognized(status: Int, message: String, details: String, error: PolishError) async {
+        let body = #"{"type":"error","error":{"type":"some_error","message":"\#(message)"\#(details)},"request_id":"req_1"}"#
+        #expect(await polish(.reply(status, body)) == PolishResult(text: raw, error: error))
+    }
+
+    @Test func onlyLastingProblemsHaveARemedy() {
+        for error in [PolishError.outOfCredit, .billing, .spendLimit, .keyRejected, .keyNeedsWorkspace, .notPermitted] {
+            #expect(error.remedy != nil)
+        }
+        for error in [PolishError.rateLimited, .unavailable(529), .timedOut, .offline, .refused, .unusableReply, .http(400)] {
+            #expect(error.remedy == nil)
+        }
     }
 
     @Test func offlineFallsBack() async {
@@ -102,9 +128,10 @@ struct PolisherTests {
         StubAPI.response = reply("hey")
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [StubAPI.self]
-        _ = await Polisher(configuration: configuration).polish(raw, style: .veryCasual, apiKey: "test-key")
+        _ = await Polisher(configuration: configuration).polish(
+            raw, style: .veryCasual, dictionary: [DictionaryEntry(word: "Agung")], apiKey: "test-key")
         let sent = String(decoding: try #require(StubAPI.body), as: UTF8.self)
-        #expect(sent.contains("very casual message"))
+        #expect(sent.contains("very casual message") && sent.contains("- Agung"))
     }
 
     @Test func transformSendsItsPromptAndMayExpandTheText() async throws {
@@ -119,7 +146,7 @@ struct PolisherTests {
         #expect(sent.contains("Make it rhyme") && !sent.contains("raw speech transcript"))
 
         StubAPI.response = .reply(529, "{}")
-        #expect(await polisher.transform(raw, with: transform, apiKey: "test-key") == PolishResult(text: raw, error: .http(529)))
+        #expect(await polisher.transform(raw, with: transform, apiKey: "test-key") == PolishResult(text: raw, error: .unavailable(529)))
     }
 
     @Test func sonnetRequestLeavesThinkingOnAndUsageIsReported() async throws {
@@ -143,6 +170,6 @@ struct PolisherTests {
     /// Talks to the real API with a made-up key.
     @Test func realServerRejectingTheKeyFallsBack() async {
         let result = await Polisher().polish(raw, apiKey: "sk-ant-not-a-real-key")
-        #expect(result == PolishResult(text: raw, error: .http(401)))
+        #expect(result == PolishResult(text: raw, error: .keyRejected))
     }
 }

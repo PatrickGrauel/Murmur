@@ -16,6 +16,8 @@ struct PanelView: View {
         VStack(spacing: 0) {
             Hero(dictation: dictation, ready: microphone && accessibility)
             VStack(alignment: .leading, spacing: 14) {
+                if let problem = dictation.apiProblem { APIProblemCard(remedy: problem) }
+                if let fix = dictation.suggestions.first { SuggestionCard(fix: fix) { dictation.answer(fix, add: $0) } }
                 if let notice = dictation.notice {
                     HStack(alignment: .firstTextBaseline, spacing: 7) {
                         Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Color.brandCoral)
@@ -33,10 +35,11 @@ struct PanelView: View {
                 }
                 language
                 Divider()
-                PolishSection(settings: settings, hasKey: $hasKey)
+                PolishSection(settings: settings, hasKey: $hasKey, keyChanged: dictation.keyChanged)
                 Divider()
                 VStack(spacing: 2) {
                     PageButton(page: .style, detail: "A tone for each kind of app", open: openWindow)
+                    PageButton(page: .dictionary, detail: "Names and words to get right", open: openWindow)
                     PageButton(page: .transforms, detail: "Rewrite selected text with ⌥1, ⌥2, ⌥3", open: openWindow)
                     PageButton(page: .usage, detail: usageSummary, open: openWindow)
                     PageButton(page: .settings, detail: "Theme and recording pill", open: openWindow)
@@ -208,6 +211,7 @@ private struct PageButton: View {
 private struct PolishSection: View {
     @Bindable var settings: Settings
     @Binding var hasKey: Bool
+    let keyChanged: () -> Void
     @State private var isEditing = false
     @State private var key = ""
     @State private var problem: String?
@@ -283,6 +287,7 @@ private struct PolishSection: View {
         do {
             try Keychain.save(value)
             hasKey = !value.isEmpty
+            keyChanged()
             close()
         } catch {
             problem = "Couldn't update the Keychain: \(error.localizedDescription)"
