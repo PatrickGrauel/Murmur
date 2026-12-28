@@ -11,7 +11,7 @@ final class MainWindow {
     private let navigation = Navigation()
     private let window: NSWindow
 
-    init(settings: Settings, dictation: DictationController) {
+    init(settings: Settings, dictation: DictationController, openSetup: @escaping () -> Void) {
         window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 860, height: 600),
                           styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                           backing: .buffered, defer: true)
@@ -21,7 +21,7 @@ final class MainWindow {
         window.isReleasedWhenClosed = false
         window.contentMinSize = CGSize(width: 760, height: 520)
         window.contentViewController = NSHostingController(
-            rootView: MainView(settings: settings, dictation: dictation, navigation: navigation))
+            rootView: MainView(settings: settings, dictation: dictation, navigation: navigation, openSetup: openSetup))
         window.setContentSize(CGSize(width: 860, height: 600))
         window.center()
         followTheme(of: settings)
@@ -76,6 +76,7 @@ struct MainView: View {
     let settings: Settings
     let dictation: DictationController
     @Bindable var navigation: MainWindow.Navigation
+    let openSetup: () -> Void
 
     var body: some View {
         HStack(spacing: 0) {
@@ -89,7 +90,7 @@ struct MainView: View {
                     case .changes: ChangesPage(change: dictation.lastChange)
                     case .languages: LanguagesPage(settings: settings, dictation: dictation)
                     case .usage: UsagePage(settings: settings)
-                    case .settings: SettingsPage(settings: settings)
+                    case .settings: SettingsPage(settings: settings, openSetup: openSetup)
                     }
                 }
                 .frame(maxWidth: 760, alignment: .leading)

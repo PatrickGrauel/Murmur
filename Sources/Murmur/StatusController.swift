@@ -9,13 +9,17 @@ final class StatusController: NSObject {
     private let popover = NSPopover()
     private var waving: Task<Void, Never>?
 
-    init(settings: Settings, dictation: DictationController, openWindow: @escaping (MainView.Page) -> Void) {
+    init(settings: Settings, dictation: DictationController, openWindow: @escaping (MainView.Page) -> Void,
+         openSetup: @escaping () -> Void) {
         super.init()
         let popover = popover
-        let host = NSHostingController(rootView: PanelView(settings: settings, dictation: dictation) { page in
+        let host = NSHostingController(rootView: PanelView(settings: settings, dictation: dictation, openWindow: { page in
             popover.performClose(nil)
             openWindow(page)
-        })
+        }, openSetup: {
+            popover.performClose(nil)
+            openSetup()
+        }))
         host.sizingOptions = [.preferredContentSize]
         popover.contentViewController = host
         popover.behavior = .transient
@@ -77,8 +81,8 @@ final class StatusController: NSObject {
         popover.contentViewController?.view.window?.makeKey()
     }
 
-    /// A panel opened while the app is still launching closes again right away, so this waits a moment.
-    func openAfterLaunch() {
+    /// A panel opened while the app is launching or a window is closing goes away again at once, so this waits a moment.
+    func openSoon() {
         Task {
             try? await Task.sleep(for: .milliseconds(600))
             if !popover.isShown { toggle() }

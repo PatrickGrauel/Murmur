@@ -26,16 +26,15 @@ You need a Mac with Apple silicon (M1 or later) and **macOS 27**.
    curl -fsSL https://raw.githubusercontent.com/PatrickGrauel/Murmur/main/install.sh | bash
    ```
 
-3. Murmur opens and its M-shaped icon appears in the menu bar. Allow the two permissions it asks for: **Microphone**, to hear you, and **Accessibility**, to type into your apps.
-4. In **System Settings > Keyboard**, set **Press 🌐 key to** to **Do Nothing**, so the fn key is free for Murmur.
+3. Murmur opens and walks you through the setup: allowing the **Microphone**, to hear you, and **Accessibility**, to type into your apps, freeing the fn key, choosing your language, and a first dictation to try it out.
 
-Now click into any text field, hold **fn** and say something.
+After that, Murmur is the M-shaped icon in your menu bar. Click into any text field, hold **fn** and say something.
 
 To update later, run the same line again.
 
 ### Optional: turn on AI cleanup
 
-Dictation works without this. Cleanup and rewriting use Claude, an AI made by Anthropic, and need your own key:
+Dictation works without this, and you can skip it during setup. Cleanup and rewriting use Claude, an AI made by Anthropic, and need your own key:
 
 1. Create a key at [platform.claude.com](https://platform.claude.com/keys/api-keys).
 2. Click Murmur's menu bar icon, choose **Add Key…** and paste it.
@@ -80,7 +79,7 @@ Dictation does, once macOS has downloaded the speech model for your language. AI
 Murmur isn't registered with Apple's notarization service, so macOS blocks it when it's downloaded in a browser. The install command avoids that and checks that the app really comes from the author. You can [read the script](install.sh) first.
 
 **Nothing happens when I hold fn.**
-Click the menu bar icon: it shows if a permission is missing. Also check step 4 above, and quit other dictation apps that use fn.
+Click the menu bar icon: it shows if a permission is missing or macOS is using the fn key itself. You can also go through the setup again: click **Settings** there, then **Open Setup…**. Quit other dictation apps that use fn.
 
 **Is there a version for iPhone, Windows or Intel Macs?**
 No, only for Macs with Apple silicon.

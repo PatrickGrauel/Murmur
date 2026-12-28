@@ -9,13 +9,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var status: StatusController?
     private var pill: RecordingPill?
     private var question: SuggestionPanel?
+    private var setup: SetupWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = hiddenMenu()
 
         let dictation = DictationController(settings: settings)
-        let window = MainWindow(settings: settings, dictation: dictation)
-        let status = StatusController(settings: settings, dictation: dictation) { window.open($0) }
+        let setup = SetupWindow(settings: settings, dictation: dictation)
+        self.setup = setup
+        let window = MainWindow(settings: settings, dictation: dictation) { setup.open() }
+        let status = StatusController(settings: settings, dictation: dictation,
+                                      openWindow: { window.open($0) }, openSetup: { setup.open() })
+        dictation.takesDictation = { setup.takesDictation }
+        // Shows where Murmur lives from now on.
+        setup.onFinish = { status.openSoon() }
         let pill = RecordingPill(settings: settings)
         self.status = status
         self.pill = pill
@@ -59,13 +66,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         captureKeys.follow(settings)
         rememberTarget(for: dictation)
 
-        dictation.prepareLanguage()
-        Permissions.request()
         hotkey.start()
-        captureKeys.start()
-        if !Permissions.accessibility { startHotkeyOnceAllowed() }
-        // On first launch, show what's needed instead of a silent icon.
-        if !Permissions.allGranted { status.openAfterLaunch() }
+        // Without the permission, trying to watch keys makes macOS ask for it, which is up to the setup.
+        if Permissions.accessibility { captureKeys.start() } else { startHotkeyOnceAllowed() }
+
+        // Permissions without any setup mean Murmur was in use before it had one.
+        if settings.setup == nil, Permissions.allGranted { settings.setup = .finished }
+        if settings.setup == .finished {
+            dictation.prepareLanguage()
+            Permissions.request()
+            // Show what's missing instead of a silent icon.
+            if !Permissions.allGranted { status.openSoon() }
+        } else {
+            setup.open()
+        }
     }
 
     /// Keeps track of the app in front, for when a dictation starts from Murmur's own panel.

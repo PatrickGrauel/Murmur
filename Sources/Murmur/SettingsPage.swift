@@ -3,6 +3,7 @@ import SwiftUI
 
 struct SettingsPage: View {
     @Bindable var settings: Settings
+    let openSetup: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
@@ -31,6 +32,18 @@ struct SettingsPage: View {
             .modifier(Card())
 
             CaptureCard(settings: settings)
+
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Setup").font(.headline)
+                    Text("Go through the permissions, the fn key and a test dictation again")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button("Open Setup…", action: openSetup)
+            }
+            .padding(16)
+            .modifier(Card())
         }
     }
 }

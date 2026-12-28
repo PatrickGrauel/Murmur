@@ -24,6 +24,8 @@ final class DictationController {
     @ObservationIgnored var onFeedback: ((Feedback) -> Void)?
     /// Where text goes if a dictation starts while Murmur's own panel is in front.
     @ObservationIgnored var fallbackTarget: NSRunningApplication?
+    /// Whether Murmur's own window in front has a field for dictations, as the setup does.
+    @ObservationIgnored var takesDictation: () -> Bool = { false }
     /// One line for the panel about the last problem. Never contains dictated text.
     private(set) var notice: String?
     /// An account or key problem, until Claude works again or the key changes.
@@ -86,12 +88,12 @@ final class DictationController {
         guard recording == nil else { return }
         guard Permissions.microphone else {
             report("Microphone access is off")
-            Permissions.request()
+            Permissions.requestMicrophone()
             return
         }
         // Note the target first: starting the microphone can take a moment.
         let front = NSWorkspace.shared.frontmostApplication
-        let target = front == .current ? fallbackTarget : front
+        let target = front == .current && !takesDictation() ? fallbackTarget : front
         let recorder = Recorder()
         do { try recorder.start() } catch {
             report("Couldn't record: \(error.localizedDescription)")
@@ -146,7 +148,7 @@ final class DictationController {
                 } else {
                     tell(.done)
                 }
-                if let target = recording.target { watchForFixes(of: result.text, in: target, language: recording.language) }
+                if let target = recording.target, target != .current { watchForFixes(of: result.text, in: target, language: recording.language) }
             }
             if !pasted { report("Couldn't paste. The text is on your clipboard.") }
         }

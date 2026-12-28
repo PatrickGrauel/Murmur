@@ -6,6 +6,7 @@ struct PanelView: View {
     @Bindable var settings: Settings
     let dictation: DictationController
     let openWindow: (MainView.Page) -> Void
+    let openSetup: () -> Void
 
     @State private var hasKey = Keychain.hasKey
     @State private var microphone = Permissions.microphone
@@ -25,13 +26,18 @@ struct PanelView: View {
                     }
                     .font(.callout)
                 }
-                if !(microphone && accessibility) {
-                    permissions
+                if settings.setup == .started {
+                    setupHint
                     Divider()
-                }
-                if fnHasSystemAction {
-                    fnHint
-                    Divider()
+                } else {
+                    if !(microphone && accessibility) {
+                        permissions
+                        Divider()
+                    }
+                    if fnHasSystemAction {
+                        fnHint
+                        Divider()
+                    }
                 }
                 language
                 Divider()
@@ -98,6 +104,18 @@ struct PanelView: View {
         .buttonSizing(.flexible)
         // More than three don't fit side by side.
         if settings.languages.count > 3 { picker.pickerStyle(.menu) } else { picker.pickerStyle(.segmented).tint(.selection) }
+    }
+
+    /// The setup covers the permissions and the fn key, so this replaces both.
+    private var setupHint: some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Setup isn't finished").font(.headline)
+                Text("Pick up where you left off.").font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button("Continue…", action: openSetup)
+        }
     }
 
     private var fnHint: some View {
@@ -208,7 +226,7 @@ private struct PageButton: View {
     }
 }
 
-private struct PolishSection: View {
+struct PolishSection: View {
     @Bindable var settings: Settings
     @Binding var hasKey: Bool
     let keyChanged: () -> Void

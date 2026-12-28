@@ -16,11 +16,38 @@ enum Permissions {
 
     /// Shows the system prompts for anything not decided yet.
     static func request() {
+        requestMicrophone()
+        if !accessibility { promptForAccessibility() }
+    }
+
+    /// macOS asks only once. After that, only System Settings can change the answer.
+    static func requestMicrophone() {
         if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined {
             AVCaptureDevice.requestAccess(for: .audio) { _ in }
         }
+    }
+
+    /// Asks, or opens System Settings if macOS won't ask again.
+    static func askForMicrophone() {
+        if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined {
+            requestMicrophone()
+        } else {
+            openSettings("Privacy_Microphone")
+        }
+    }
+
+    /// Asks first, which also puts Murmur in the list in System Settings, and opens that list from then on.
+    @MainActor static func askForAccessibility() {
+        if hasPrompted { return openSettings("Privacy_Accessibility") }
+        hasPrompted = true
+        promptForAccessibility()
+    }
+
+    @MainActor private static var hasPrompted = false
+
+    private static func promptForAccessibility() {
         // The value of kAXTrustedCheckOptionPrompt, which Swift 6 can't import safely.
-        if !accessibility { AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary) }
+        AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
     }
 
     static func openSettings(_ pane: String) {

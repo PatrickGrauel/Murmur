@@ -31,6 +31,10 @@ A single tap shorter than 0.3 seconds is ignored, and a recording stops by itsel
 
 If another dictation app uses fn or the same Option shortcuts, quit it or change its hotkeys.
 
+## Setup
+
+The first launch opens a setup window: microphone, Accessibility, the fn key, your language, a test dictation, and an optional API key. Only the two permissions are required. If you close it early, it opens again the next time Murmur starts, and the menu bar panel has a **Continue…** button. To go through it again later, use **Open Setup…** under Settings.
+
 ## Styles
 
 Murmur picks a style by the app in front: personal messages, work messages, email or everything else. For websites it reads the browser window's title. You can assign more apps to a group. Styles are part of polishing, so they need it turned on.

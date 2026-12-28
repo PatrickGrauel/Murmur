@@ -4,6 +4,12 @@ import MurmurCore
 /// Everything that survives a restart. The API key is separate, in the Keychain.
 @MainActor @Observable
 final class Settings {
+    enum SetupProgress: String { case started, finished }
+    /// Nil until the first-run setup has been shown.
+    var setup: SetupProgress? = stored("setup") {
+        didSet { UserDefaults.standard.set(setup?.rawValue, forKey: "setup") }
+    }
+
     var language = stored("language") ?? Language.english { didSet { store(language, "language") } }
     /// The languages offered in the panel.
     private(set) var languages: [Language] = decoded("languages") ?? [.english, .german] { didSet { encode(languages, "languages") } }
