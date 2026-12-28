@@ -69,7 +69,7 @@ public struct UsageLog: Codable, Equatable, Sendable {
 
     /// What one model used.
     public struct ModelTotals: Codable, Equatable, Sendable {
-        /// `words` are those of the dictations it cleaned up.
+        /// `words` are those it transcribed or cleaned up, depending on what the model does.
         public var requests = 0, inputTokens = 0, outputTokens = 0, words = 0, seconds = 0.0, cost = 0.0
 
         static func + (a: ModelTotals, b: ModelTotals) -> ModelTotals {
@@ -81,13 +81,17 @@ public struct UsageLog: Codable, Equatable, Sendable {
     /// A line of the table on the Usage page.
     public struct ModelUse: Identifiable, Equatable, Sendable {
         public let id: String, name: String, totals: ModelTotals
-        public var isSpeech: Bool { id == UsageLog.speechModel }
+        /// Whether it turns speech into text, rather than working on the text.
+        public var isSpeech: Bool { id == UsageLog.speechModel || id == UsageLog.appleSpeech }
+        public var isFree: Bool { id == UsageLog.appleSpeech }
     }
 
     /// Every model in a fixed order, so each keeps its colour in charts.
-    public static let modelIDs = TextModel.allCases.map(\.rawValue) + [speechModel]
+    public static let modelIDs = TextModel.allCases.map(\.rawValue) + [speechModel, appleSpeech]
 
-    public static func modelName(_ id: String) -> String { TextModel(rawValue: id)?.name ?? id }
+    public static func modelName(_ id: String) -> String { id == appleSpeech ? "Apple" : TextModel(rawValue: id)?.name ?? id }
+
+    static let appleSpeech = "apple"
 
     static let speechModel = OpenAITranscriber.model
 
@@ -105,9 +109,11 @@ public struct UsageLog: Codable, Equatable, Sendable {
         models = try values.decodeIfPresent([String: [String: ModelTotals]].self, forKey: .models) ?? [:]
     }
 
-    public mutating func addDictation(words: Int, at date: Date = .now, calendar: Calendar = .current) {
+    public mutating func addDictation(words: Int, by engine: SpeechEngine = .apple, at date: Date = .now, calendar: Calendar = .current) {
         days[Self.key(date, calendar), default: Totals()].words += words
         days[Self.key(date, calendar), default: Totals()].dictations += 1
+        // Apple's share is whatever is left, so it doesn't have to be stored.
+        if engine == .openAI { add(ModelTotals(words: words), to: Self.speechModel, on: Self.key(date, calendar)) }
     }
 
     public mutating func add(_ usage: TokenUsage, at date: Date = .now, calendar: Calendar = .current) {
@@ -125,6 +131,16 @@ public struct UsageLog: Codable, Equatable, Sendable {
         let cost = seconds / 60 * OpenAITranscriber.pricePerMinute
         days[Self.key(date, calendar), default: Totals()].cost += cost
         add(ModelTotals(requests: 1, seconds: seconds, cost: cost), to: Self.speechModel, on: Self.key(date, calendar))
+    }
+
+    /// What turned speech into text, the most words first.
+    public func speech(_ period: Period?, containing date: Date = .now, calendar: Calendar = .current) -> [ModelUse] {
+        let all = period.map { totals($0, containing: date, calendar: calendar) } ?? total
+        let paid = models(period, containing: date, calendar: calendar).filter(\.isSpeech)
+        let sum = Self.sum(paid)
+        let apple = ModelTotals(requests: max(0, all.dictations - sum.requests), words: max(0, all.words - sum.words))
+        let uses = paid + [ModelUse(id: Self.appleSpeech, name: Self.modelName(Self.appleSpeech), totals: apple)]
+        return uses.filter { $0.totals.words > 0 || $0.totals.requests > 0 }.sorted { $0.totals.words > $1.totals.words }
     }
 
     public static func sum(_ uses: [ModelUse]) -> ModelTotals { uses.map(\.totals).reduce(ModelTotals(), +) }

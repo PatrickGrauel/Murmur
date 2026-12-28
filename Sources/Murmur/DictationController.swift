@@ -240,7 +240,7 @@ final class DictationController {
             return nil
         }
         if heard.byOpenAI { speechProblem = nil }
-        settings.countDictation(heard.text)
+        settings.countDictation(heard.text, by: heard.byOpenAI ? .openAI : .apple)
         return heard
     }
 

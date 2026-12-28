@@ -77,17 +77,16 @@ struct UsagePage: View {
     }
 }
 
-/// What each model used and cost.
+/// What each model did and cost. Speech and text are separate jobs with separate units, so each has its own part.
 private struct CostCard: View {
     let usage: UsageLog
     @State private var period: UsageLog.Period? = .month
 
     var body: some View {
-        let models = usage.models(period)
-        let sum = UsageLog.sum(models)
-        VStack(alignment: .leading, spacing: 14) {
+        let speech = usage.speech(period), text = usage.models(period).filter { !$0.isSpeech }
+        VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text("AI costs").font(.headline)
+                Text("Models and costs").font(.headline)
                 Spacer()
                 Picker("Period", selection: $period) {
                     Text("Today").tag(UsageLog.Period?.some(.day))
@@ -99,49 +98,74 @@ private struct CostCard: View {
                 .labelsHidden()
                 .fixedSize()
             }
-            Grid(alignment: .trailing, horizontalSpacing: 24, verticalSpacing: 9) {
+            Grid(alignment: .trailing, horizontalSpacing: 20, verticalSpacing: 9) {
+                header("waveform", "Speech to text", "Turns your voice into words", ["Dictations", "Words", "Length"])
+                ForEach(speech) { use in
+                    row(use, [use.totals.requests.formatted(), use.totals.words.formatted(), use.isFree ? "–" : length(use.totals.seconds)])
+                }
+                if speech.isEmpty { empty("No dictations yet") }
+
+                Divider().padding(.vertical, 4)
+
+                header("sparkles", "Cleanup and rewriting", "Improves the text afterwards", ["Requests", "Tokens in", "Tokens out"])
+                ForEach(text) { use in
+                    row(use, [use.totals.requests, use.totals.inputTokens, use.totals.outputTokens].map { $0.formatted() })
+                }
+                if text.isEmpty { empty("Not used yet") }
+
+                Divider().padding(.vertical, 4)
+
                 GridRow {
-                    Text("Model").gridColumnAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-                    Text("Requests")
-                    Text("Tokens in")
-                    Text("Tokens out")
-                    Text("Cost").frame(minWidth: 70, alignment: .trailing)
-                }
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                ForEach(models) { use in
-                    GridRow {
-                        VStack(alignment: .leading, spacing: 1) {
-                            ModelLabel(name: use.name, id: use.id)
-                            if use.isSpeech {
-                                Text("\(Duration.seconds(use.totals.seconds.rounded()).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .abbreviated))) of speech")
-                                    .font(.caption).foregroundStyle(.secondary)
-                            }
-                        }
-                        Text(use.totals.requests.formatted())
-                        Text(use.isSpeech ? "–" : use.totals.inputTokens.formatted())
-                        Text(use.isSpeech ? "–" : use.totals.outputTokens.formatted())
-                        Text(use.totals.cost.dollars)
-                    }
-                }
-                if models.isEmpty {
-                    GridRow { Text("Nothing used yet").foregroundStyle(.secondary).gridCellColumns(5).gridCellAnchor(.leading) }
-                }
-                Divider()
-                GridRow {
-                    Text("All")
-                    Text(sum.requests.formatted())
-                    Text(sum.inputTokens.formatted())
-                    Text(sum.outputTokens.formatted())
-                    Text(sum.cost.dollars)
+                    Text("Total cost").gridCellColumns(4).gridCellAnchor(.leading)
+                    Text((UsageLog.sum(speech).cost + UsageLog.sum(text).cost).dollars)
                 }
                 .fontWeight(.semibold)
             }
             .monospacedDigit()
-            Text("gpt-transcribe is billed by the length of your recordings, not by tokens. Murmur counts the seconds. Apple's speech recognition is free and not listed. Costs are calculated from list prices. Requests that time out may be billed without being counted. Your Anthropic or OpenAI account has the exact bill.").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            .fixedSize(horizontal: false, vertical: true)
+            Text("gpt-transcribe is billed by length, the others by tokens. Costs are calculated from list prices, and requests that time out may be billed without being counted. Your Anthropic or OpenAI account has the exact bill.")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .padding(16)
         .modifier(Card())
+    }
+
+    @ViewBuilder private func header(_ symbol: String, _ title: String, _ detail: String, _ columns: [String]) -> some View {
+        // Outside a GridRow, so it spans the whole width.
+        HStack(spacing: 9) {
+            Image(systemName: symbol)
+                .frame(width: 26, height: 26)
+                .background(.primary.opacity(0.07), in: .rect(cornerRadius: 7))
+                .accessibilityHidden(true)
+            Text(title).font(.callout.weight(.semibold))
+            Text(detail).font(.caption).foregroundStyle(.secondary)
+            Spacer(minLength: 0)
+        }
+        GridRow {
+            Text("Model").gridColumnAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+            ForEach(columns, id: \.self) { Text($0) }
+            Text("Cost").frame(minWidth: 70, alignment: .trailing)
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+    }
+
+    private func row(_ use: UsageLog.ModelUse, _ values: [String]) -> some View {
+        GridRow {
+            ModelLabel(name: use.name, id: use.id)
+            ForEach(Array(values.enumerated()), id: \.offset) { Text($0.element) }
+            if use.isFree { Text("Free").foregroundStyle(.secondary) } else { Text(use.totals.cost.dollars) }
+        }
+    }
+
+    private func empty(_ text: String) -> some View {
+        Text(text).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// "1:22", or "1:02:03" from an hour on.
+    private func length(_ seconds: Double) -> String {
+        let duration = Duration.seconds(seconds.rounded())
+        return seconds < 3600 ? duration.formatted(.time(pattern: .minuteSecond)) : duration.formatted(.time(pattern: .hourMinuteSecond))
     }
 }
 
@@ -152,7 +176,7 @@ private struct ModelLabel: View {
     var body: some View {
         HStack(spacing: 6) {
             RoundedRectangle(cornerRadius: 3).fill(Color.model(id)).frame(width: 10, height: 10)
-            Text(name)
+            Text(name).lineLimit(1).fixedSize()
         }
         .accessibilityElement(children: .combine)
     }
@@ -187,14 +211,24 @@ private struct WordTiles: View {
     }
 }
 
-/// Words or cost over time, stacked by model.
+/// Words or cost over time, stacked by model. Speech and cleanup handle the same words, so they're never added up.
 private struct ModelChart: View {
     let usage: UsageLog
-    @State private var measure = Measure.words
+    @State private var measure = Measure.transcribed
     @State private var period = UsageLog.Period.day
     @State private var selection: String?
 
-    private enum Measure { case words, cost }
+    private enum Measure {
+        case transcribed, cleaned, cost
+
+        var caption: String {
+            switch self {
+            case .transcribed: "Every word you dictated, colored by what turned your speech into text."
+            case .cleaned: "Words that were cleaned up afterwards, colored by the model that did it."
+            case .cost: "What each model cost. Apple's speech recognition is free."
+            }
+        }
+    }
 
     /// A model's part of a column.
     private struct Part: Identifiable { let id: String, name: String, start: Double, end: Double }
@@ -204,15 +238,13 @@ private struct ModelChart: View {
         var total: Double { parts.last?.end ?? 0 }
     }
 
-    /// Words that no model cleaned up, or that are from before Murmur counted models.
-    private static let noModel = "none"
-
     var body: some View {
         let columns = columns
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Picker("Show", selection: $measure) {
-                    Text("Words").tag(Measure.words)
+                    Text("Transcribed").tag(Measure.transcribed)
+                    Text("Cleaned up").tag(Measure.cleaned)
                     Text("Cost").tag(Measure.cost)
                 }
                 Spacer()
@@ -227,9 +259,7 @@ private struct ModelChart: View {
             .fixedSize(horizontal: false, vertical: true)
             legend(columns)
             chart(columns)
-            if measure == .words {
-                Text("Colored by the model that cleaned up the words.").font(.caption).foregroundStyle(.secondary)
-            }
+            Text(measure.caption).font(.caption).foregroundStyle(.secondary)
         }
         .padding(16)
         .modifier(Card())
@@ -239,7 +269,7 @@ private struct ModelChart: View {
     private func legend(_ columns: [Column]) -> some View {
         let used = Set(columns.flatMap(\.parts).map(\.id))
         return HStack(spacing: 16) {
-            ForEach((UsageLog.modelIDs + [Self.noModel]).filter(used.contains), id: \.self) { ModelLabel(name: Self.name($0), id: $0) }
+            ForEach(UsageLog.modelIDs.filter(used.contains), id: \.self) { ModelLabel(name: UsageLog.modelName($0), id: $0) }
             if used.isEmpty { Text("Nothing yet").foregroundStyle(.secondary) }
         }
         .font(.caption)
@@ -263,11 +293,11 @@ private struct ModelChart: View {
         // Keeps columns without any use on the axis.
         .chartXScale(domain: columns.map(\.id))
         .chartXSelection(value: $selection)
-        .chartYScale(domain: 0...max(measure == .words ? 10 : 0.001, (columns.map(\.total).max() ?? 0) * 1.1))
+        .chartYScale(domain: 0...max(measure == .cost ? 0.001 : 10, (columns.map(\.total).max() ?? 0) * 1.1))
         .chartYAxis {
             AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { value in
                 AxisGridLine().foregroundStyle(.primary.opacity(0.08))
-                AxisValueLabel { if let number = value.as(Double.self) { Text(measure == .words ? number.formatted() : number.dollars) } }
+                AxisValueLabel { if let number = value.as(Double.self) { Text(measure == .cost ? number.dollars : number.formatted()) } }
             }
         }
         .chartXAxis {
@@ -299,13 +329,11 @@ private struct ModelChart: View {
     }
 
     private func format(_ value: Double) -> String {
-        measure == .words ? "\(Int(value.rounded()).formatted()) words" : value.dollars
+        measure == .cost ? value.dollars : "\(Int(value.rounded()).formatted()) words"
     }
 
-    private static func name(_ id: String) -> String { id == noModel ? "Without a model" : UsageLog.modelName(id) }
-
     private var columns: [Column] {
-        usage.history(period, count: period == .day ? 14 : 12).map { start, totals in
+        usage.history(period, count: period == .day ? 14 : 12).map { start, _ in
             let style = Date.FormatStyle.dateTime
             let label = period == .month ? start.formatted(style.month(.abbreviated)) : start.formatted(style.day().month(.abbreviated))
             let title = switch period {
@@ -314,14 +342,15 @@ private struct ModelChart: View {
             case .month: start.formatted(style.month(.wide).year())
             }
             var values: [String: Double] = [:]
-            for use in usage.models(period, containing: start) {
-                values[use.id] = measure == .words ? Double(use.totals.words) : use.totals.cost
+            switch measure {
+            case .transcribed: for use in usage.speech(period, containing: start) { values[use.id] = Double(use.totals.words) }
+            case .cleaned: for use in usage.models(period, containing: start) where !use.isSpeech { values[use.id] = Double(use.totals.words) }
+            case .cost: for use in usage.models(period, containing: start) { values[use.id] = use.totals.cost }
             }
-            if measure == .words { values[Self.noModel] = Double(totals.words) - values.values.reduce(0, +) }
             var parts: [Part] = [], top = 0.0
-            for id in UsageLog.modelIDs + [Self.noModel] {
+            for id in UsageLog.modelIDs {
                 guard let value = values[id], value > 0 else { continue }
-                parts.append(Part(id: id, name: Self.name(id), start: top, end: top + value))
+                parts.append(Part(id: id, name: UsageLog.modelName(id), start: top, end: top + value))
                 top += value
             }
             return Column(id: label, title: title, parts: parts)

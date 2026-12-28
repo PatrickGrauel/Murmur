@@ -64,6 +64,23 @@ struct UsageTests {
         #expect(try JSONDecoder().decode(UsageLog.self, from: JSONEncoder().encode(log)) == log)
     }
 
+    @Test func transcribedWordsAreSplitBySpeechEngine() {
+        var log = UsageLog()
+        let now = date(2026, 12, 29)
+        log.addDictation(words: 30, at: now, calendar: calendar)
+        log.addDictation(words: 50, by: .openAI, at: now, calendar: calendar)
+        log.addSpeech(seconds: 20, at: now, calendar: calendar)
+        log.addWords(80, cleanedBy: .haiku, at: now, calendar: calendar)
+
+        let speech = log.speech(.day, containing: now, calendar: calendar)
+        #expect(speech.map(\.name) == ["gpt-transcribe", "Apple"])
+        #expect(speech.map(\.totals.words) == [50, 30] && speech.map(\.totals.requests) == [1, 1])
+        #expect(speech.map(\.isFree) == [false, true] && log.total.words == 80)
+        // Apple is free, so it isn't among the models that cost something.
+        #expect(log.models(nil).filter(\.isFree).isEmpty)
+        #expect(UsageLog().speech(nil).isEmpty)
+    }
+
     @Test func olderLogsStillOpen() throws {
         // The first has no models at all, the second no words per model.
         let first = #"{"days":{"2026-12-28":{"outputTokens":7809,"dictations":77,"inputTokens":80113,"words":3457,"cost":0.0119158}}}"#

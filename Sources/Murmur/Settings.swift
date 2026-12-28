@@ -76,7 +76,7 @@ final class Settings {
     /// Checked before every request, so the one that crosses the cap still finishes.
     var isCapReached: Bool { hasCap && usage.totals(.month).cost >= cap }
 
-    func countDictation(_ text: String) { usage.addDictation(words: UsageLog.words(in: text)) }
+    func countDictation(_ text: String, by engine: SpeechEngine) { usage.addDictation(words: UsageLog.words(in: text), by: engine) }
 
     func countCleanup(of text: String, by model: TextModel) { usage.addWords(UsageLog.words(in: text), cleanedBy: model) }
 

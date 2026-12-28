@@ -21,6 +21,7 @@ extension Color {
         case 1: adaptive(light: NSColor(red: 0.165, green: 0.471, blue: 0.839, alpha: 1), dark: NSColor(red: 0.122, green: 0.435, blue: 0.839, alpha: 1))
         case 2: adaptive(light: NSColor(red: 0.102, green: 0.604, blue: 0.439, alpha: 1), dark: NSColor(red: 0.0, green: 0.659, blue: 0.533, alpha: 1))
         case 3: adaptive(light: NSColor(red: 0.353, green: 0.204, blue: 0.722, alpha: 1), dark: NSColor(red: 0.651, green: 0.525, blue: 0.925, alpha: 1))
+        case 4: adaptive(light: NSColor(red: 0.788, green: 0.592, blue: 0.0, alpha: 1), dark: NSColor(red: 0.851, green: 0.647, blue: 0.078, alpha: 1))
         default: .gray
         }
     }
