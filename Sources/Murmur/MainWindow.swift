@@ -90,7 +90,7 @@ struct MainView: View {
                     case .changes: ChangesPage(change: dictation.lastChange)
                     case .languages: LanguagesPage(settings: settings, dictation: dictation)
                     case .usage: UsagePage(settings: settings)
-                    case .settings: SettingsPage(settings: settings, openSetup: openSetup)
+                    case .settings: SettingsPage(settings: settings, forgetProblems: dictation.forgetProblems, openSetup: openSetup)
                     }
                 }
                 .frame(maxWidth: 760, alignment: .leading)

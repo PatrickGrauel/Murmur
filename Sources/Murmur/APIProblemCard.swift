@@ -1,16 +1,18 @@
 import MurmurCore
 import SwiftUI
 
-/// Stays in the panel until Claude works again or the key changes.
+/// Stays in the panel until the service works again or the key changes.
 struct APIProblemCard: View {
     let remedy: PolishError.Remedy
+    /// What happens in the meantime.
+    let meanwhile: String
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 9) {
             Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Color.brandCoral)
             VStack(alignment: .leading, spacing: 3) {
                 Text(remedy.title).font(.headline)
-                Text("\(remedy.advice) Until then, dictations are pasted as Apple's speech recognition heard them.")
+                Text("\(remedy.advice) \(meanwhile)")
                     .font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Link(remedy.button, destination: remedy.url)

@@ -1,28 +1,40 @@
 import Foundation
 
-public enum ClaudeModel: String, CaseIterable, Codable, Sendable {
+/// A model that cleans up and rewrites text.
+public enum TextModel: String, CaseIterable, Codable, Sendable {
     case haiku = "claude-haiku-5-5"
     case sonnet = "claude-sonnet-5-6"
+    case luna = "gpt-6-luna"
 
-    public var name: String { self == .haiku ? "Haiku" : "Sonnet" }
+    public var name: String {
+        switch self {
+        case .haiku: "Haiku"
+        case .sonnet: "Sonnet"
+        case .luna: "GPT Luna"
+        }
+    }
 
-    /// US dollars, from platform.claude.com/docs/en/about-claude/pricing (December 2026).
+    public var provider: Provider { self == .luna ? .openAI : .anthropic }
+
+    /// US dollars, from platform.claude.com/docs/en/about-claude/pricing and
+    /// developers.openai.com/api/docs/pricing (December 2026).
     func cost(input: Int, output: Int) -> Double {
         let (inputPrice, outputPrice): (Double, Double) = switch self {
         case .haiku: input > 100_000 ? (0.5, 2.5) : (0.1, 0.5)
         case .sonnet: (2, 10)
+        case .luna: (0.1, 0.5)
         }
         return (Double(input) * inputPrice + Double(output) * outputPrice) / 1_000_000
     }
 }
 
-/// What one request to Claude used, as reported by the API.
+/// What one request for text used, as reported by the API.
 public struct TokenUsage: Equatable, Sendable {
-    public let model: ClaudeModel
+    public let model: TextModel
     public let input: Int
     public let output: Int
 
-    public init(model: ClaudeModel, input: Int, output: Int) {
+    public init(model: TextModel, input: Int, output: Int) {
         self.model = model
         self.input = input
         self.output = output
@@ -55,10 +67,41 @@ public struct UsageLog: Codable, Equatable, Sendable {
         }
     }
 
+    /// What one model used.
+    public struct ModelTotals: Codable, Equatable, Sendable {
+        public var requests = 0, inputTokens = 0, outputTokens = 0, seconds = 0.0, cost = 0.0
+
+        static func + (a: ModelTotals, b: ModelTotals) -> ModelTotals {
+            ModelTotals(requests: a.requests + b.requests, inputTokens: a.inputTokens + b.inputTokens,
+                        outputTokens: a.outputTokens + b.outputTokens, seconds: a.seconds + b.seconds, cost: a.cost + b.cost)
+        }
+    }
+
+    /// A line of the table on the Usage page.
+    public struct ModelUse: Identifiable, Equatable, Sendable {
+        public let id: String, name: String, totals: ModelTotals
+        /// Counted before Murmur kept track of models, so only the sums are known.
+        public var isEarlier: Bool { id == ModelUse.earlier }
+        public var isSpeech: Bool { id == UsageLog.speechModel }
+
+        static let earlier = "earlier"
+    }
+
+    private static let speechModel = OpenAITranscriber.model
+
     /// Keyed by local date, like "2026-12-27".
     private var days: [String: Totals] = [:]
+    /// Keyed by local date, then by model ID.
+    private var models: [String: [String: ModelTotals]] = [:]
 
     public init() {}
+
+    /// Logs from before models were counted don't have them.
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        days = try values.decode([String: Totals].self, forKey: .days)
+        models = try values.decodeIfPresent([String: [String: ModelTotals]].self, forKey: .models) ?? [:]
+    }
 
     public mutating func addDictation(words: Int, at date: Date = .now, calendar: Calendar = .current) {
         days[Self.key(date, calendar), default: Totals()].words += words
@@ -71,20 +114,58 @@ public struct UsageLog: Codable, Equatable, Sendable {
         day.outputTokens += usage.output
         day.cost += usage.cost
         days[Self.key(date, calendar)] = day
+        add(ModelTotals(requests: 1, inputTokens: usage.input, outputTokens: usage.output, cost: usage.cost),
+            to: usage.model.rawValue, on: Self.key(date, calendar))
+    }
+
+    /// Adds a recording that OpenAI transcribed.
+    public mutating func addSpeech(seconds: Double, at date: Date = .now, calendar: Calendar = .current) {
+        let cost = seconds / 60 * OpenAITranscriber.pricePerMinute
+        days[Self.key(date, calendar), default: Totals()].cost += cost
+        add(ModelTotals(requests: 1, seconds: seconds, cost: cost), to: Self.speechModel, on: Self.key(date, calendar))
+    }
+
+    private mutating func add(_ totals: ModelTotals, to model: String, on day: String) {
+        models[day, default: [:]][model] = (models[day]?[model] ?? ModelTotals()) + totals
+    }
+
+    /// What each model used, the most expensive first. Without a period, since the beginning.
+    public func models(_ period: Period?, containing date: Date = .now, calendar: Calendar = .current) -> [ModelUse] {
+        let keys = period.map { Self.keys($0, containing: date, calendar) } ?? Array(Set(days.keys).union(models.keys))
+        var sums: [String: ModelTotals] = [:]
+        for key in keys { sums.merge(models[key] ?? [:], uniquingKeysWith: +) }
+        var uses = sums.map { id, totals in
+            ModelUse(id: id, name: id == Self.speechModel ? Self.speechModel : TextModel(rawValue: id)?.name ?? id, totals: totals)
+        }
+        .sorted { ($0.totals.cost, $1.name) > ($1.totals.cost, $0.name) }
+
+        let all = keys.compactMap { days[$0] }.reduce(Totals(), +)
+        let known = sums.values.reduce(ModelTotals(), +)
+        let earlier = ModelTotals(inputTokens: all.inputTokens - known.inputTokens, outputTokens: all.outputTokens - known.outputTokens,
+                                  cost: max(0, all.cost - known.cost))
+        // Adding fractions leaves tiny differences, so small costs alone don't count.
+        if earlier.inputTokens > 0 || earlier.cost > 0.000001 {
+            uses.append(ModelUse(id: ModelUse.earlier, name: "Earlier, any model", totals: earlier))
+        }
+        return uses
     }
 
     public var total: Totals { days.values.reduce(Totals(), +) }
 
     /// Totals for the day, week or month that contains `date`.
     public func totals(_ period: Period, containing date: Date = .now, calendar: Calendar = .current) -> Totals {
-        guard let interval = calendar.dateInterval(of: period.component, for: date) else { return Totals() }
-        var sum = Totals(), day = interval.start
+        Self.keys(period, containing: date, calendar).compactMap { days[$0] }.reduce(Totals(), +)
+    }
+
+    private static func keys(_ period: Period, containing date: Date, _ calendar: Calendar) -> [String] {
+        guard let interval = calendar.dateInterval(of: period.component, for: date) else { return [] }
+        var keys: [String] = [], day = interval.start
         while day < interval.end {
-            sum = sum + (days[Self.key(day, calendar)] ?? Totals())
+            keys.append(key(day, calendar))
             guard let next = calendar.date(byAdding: .day, value: 1, to: day) else { break }
             day = next
         }
-        return sum
+        return keys
     }
 
     /// The most recent periods, oldest first, including empty ones.

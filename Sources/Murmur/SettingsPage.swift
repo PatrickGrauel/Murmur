@@ -3,11 +3,12 @@ import SwiftUI
 
 struct SettingsPage: View {
     @Bindable var settings: Settings
+    let forgetProblems: () -> Void
     let openSetup: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
-            PageHeader(title: "Settings", detail: "How Murmur looks, and capturing from the screen.") {}
+            PageHeader(title: "Settings", detail: "How Murmur looks and listens, and capturing from the screen.") {}
 
             VStack(alignment: .leading, spacing: 10) {
                 Text("Theme").font(.headline)
@@ -31,6 +32,8 @@ struct SettingsPage: View {
             .padding(16)
             .modifier(Card())
 
+            SpeechCard(settings: settings, changed: forgetProblems)
+
             CaptureCard(settings: settings)
 
             HStack {
@@ -45,6 +48,44 @@ struct SettingsPage: View {
             .padding(16)
             .modifier(Card())
         }
+    }
+}
+
+/// OpenAI's price and what it gets are shown before it's chosen, not only after.
+private struct SpeechCard: View {
+    @Bindable var settings: Settings
+    let changed: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Speech recognition").font(.headline)
+                    Text("What turns your voice into text").font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Picker("Speech recognition", selection: $settings.speech) {
+                    ForEach(SpeechEngine.allCases, id: \.self) { Text($0.name) }
+                }
+                .pickerStyle(.segmented).tint(.selection)
+                .labelsHidden()
+                .fixedSize()
+            }
+            DataFlow(settings: settings).padding(.vertical, 6)
+            VStack(alignment: .leading, spacing: 5) {
+                Text("**Apple (recommended):** enough for most dictation. Free, works offline, and your voice stays on this Mac.")
+                Text("**OpenAI:** overkill in most cases. Only worth it if what you say is complex, such as many technical terms or names, or mixed languages. Uses the transcription model gpt-transcribe, which costs \(price) per hour of speech, usually far more than cleaning up the text. Your recordings, your languages and your dictionary words are sent to OpenAI. If it can't be reached, Apple's is used.")
+            }
+            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if settings.speech == .openAI { KeyRow(provider: .openAI, changed: changed) }
+        }
+        .padding(16)
+        .modifier(Card())
+        .onChange(of: settings.speech, changed)
+    }
+
+    private var price: String {
+        (OpenAITranscriber.pricePerMinute * 60).formatted(.currency(code: "USD").precision(.fractionLength(2)))
     }
 }
 

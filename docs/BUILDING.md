@@ -8,7 +8,7 @@ swift test            # speech tests use the `say` command and need the voices S
 
 Needs macOS 27, Xcode 27 and an Apple Development certificate in the keychain. The certificate keeps macOS permissions valid across rebuilds. If you have several, set `MURMUR_SIGN_IDENTITY` to the one to use.
 
-One test sends a made-up key to api.anthropic.com to check that a rejected key falls back to the raw transcript.
+Two tests send made-up keys to api.anthropic.com and api.openai.com to check that a rejected key falls back.
 
 ## Install command
 

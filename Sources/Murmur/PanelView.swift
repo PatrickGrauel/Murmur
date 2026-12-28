@@ -8,7 +8,6 @@ struct PanelView: View {
     let openWindow: (MainView.Page) -> Void
     let openSetup: () -> Void
 
-    @State private var hasKey = Keychain.hasKey
     @State private var microphone = Permissions.microphone
     @State private var accessibility = Permissions.accessibility
     @State private var fnHasSystemAction = Permissions.fnHasSystemAction
@@ -17,7 +16,13 @@ struct PanelView: View {
         VStack(spacing: 0) {
             Hero(dictation: dictation, ready: microphone && accessibility)
             VStack(alignment: .leading, spacing: 14) {
-                if let problem = dictation.apiProblem { APIProblemCard(remedy: problem) }
+                if let problem = dictation.apiProblem {
+                    APIProblemCard(remedy: problem, meanwhile: "Until then, your words are pasted without cleanup.")
+                }
+                // One account problem can stop both services, so it's shown once.
+                if let problem = dictation.speechProblem, problem != dictation.apiProblem {
+                    APIProblemCard(remedy: problem, meanwhile: "Until then, Apple's speech recognition is used. The key is under Settings.")
+                }
                 if let fix = dictation.suggestions.first { SuggestionCard(fix: fix) { dictation.answer(fix, add: $0) } }
                 if let notice = dictation.notice {
                     HStack(alignment: .firstTextBaseline, spacing: 7) {
@@ -41,14 +46,14 @@ struct PanelView: View {
                 }
                 language
                 Divider()
-                PolishSection(settings: settings, hasKey: $hasKey, keyChanged: dictation.keyChanged)
+                PolishSection(settings: settings, changed: dictation.forgetProblems)
                 Divider()
                 VStack(spacing: 2) {
                     PageButton(page: .style, detail: "A tone for each kind of app", open: openWindow)
                     PageButton(page: .dictionary, detail: "Names and words to get right", open: openWindow)
                     PageButton(page: .transforms, detail: "Rewrite selected text with ⌥1, ⌥2, ⌥3", open: openWindow)
                     PageButton(page: .usage, detail: usageSummary, open: openWindow)
-                    PageButton(page: .settings, detail: "Theme, pill and screen capture", open: openWindow)
+                    PageButton(page: .settings, detail: "Theme, speech and screen capture", open: openWindow)
                 }
                 .padding(.horizontal, -8)
                 if let text = dictation.lastDictation {
@@ -228,19 +233,15 @@ private struct PageButton: View {
 
 struct PolishSection: View {
     @Bindable var settings: Settings
-    @Binding var hasKey: Bool
-    let keyChanged: () -> Void
-    @State private var isEditing = false
-    @State private var key = ""
-    @State private var problem: String?
-    @FocusState private var isFocused: Bool
+    /// Called when another key or service is used from now on.
+    let changed: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Toggle(isOn: $settings.polish) {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Polish with Claude").font(.headline)
+                        Text("Polish with AI").font(.headline)
                         Text("Removes filler words, fixes punctuation").font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
@@ -250,17 +251,38 @@ struct PolishSection: View {
             .tint(.brandCoral)
 
             if settings.polish {
-                if isEditing { editor } else {
-                    ModelPicker(settings: settings)
-                    keyStatus
-                }
+                ModelPicker(settings: settings)
+                KeyRow(provider: settings.model.provider, changed: changed).id(settings.model.provider)
             }
         }
+        .onChange(of: settings.model.provider, changed)
+    }
+}
+
+/// Shows whether there's a key for a provider, and lets the user add, change or remove it.
+struct KeyRow: View {
+    let provider: Provider
+    let changed: () -> Void
+    @State private var hasKey = false
+    @State private var isEditing = false
+    @State private var key = ""
+    @State private var problem: String?
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        Group { if isEditing { editor } else { status } }
+            // The same key can be changed in the panel, the settings and the setup.
+            .task {
+                while !Task.isCancelled {
+                    hasKey = Keychain.hasKey(for: provider)
+                    try? await Task.sleep(for: .seconds(1))
+                }
+            }
     }
 
-    private var keyStatus: some View {
+    private var status: some View {
         HStack {
-            Label(hasKey ? "API key in your Keychain" : "Needs an API key",
+            Label(hasKey ? "\(provider.name) API key in your Keychain" : "Needs an \(provider.name) API key",
                   systemImage: hasKey ? "key.fill" : "key.slash")
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -275,13 +297,13 @@ struct PolishSection: View {
 
     private var editor: some View {
         VStack(alignment: .leading, spacing: 8) {
-            SecureField("Paste your key (sk-ant-…)", text: $key)
+            SecureField("Paste your \(provider.name) key (\(provider.keyHint))", text: $key)
                 .textFieldStyle(.roundedBorder)
                 .focused($isFocused)
                 .onSubmit(save)
             if let problem { Text(problem).font(.caption).foregroundStyle(.red) }
             HStack {
-                Link("Get a key", destination: URL(string: "https://platform.claude.com/keys/api-keys")!)
+                Link("Get a key", destination: provider.keysPage)
                     .font(.caption)
                 Spacer()
                 if hasKey { Button("Remove", role: .destructive) { store("") } }
@@ -303,9 +325,9 @@ struct PolishSection: View {
 
     private func store(_ value: String) {
         do {
-            try Keychain.save(value)
+            try Keychain.save(value, for: provider)
             hasKey = !value.isEmpty
-            keyChanged()
+            changed()
             close()
         } catch {
             problem = "Couldn't update the Keychain: \(error.localizedDescription)"

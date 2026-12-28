@@ -27,6 +27,6 @@
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Murmur listens while you hold fn, or after you tap it twice, and turns your speech into text on this Mac.</string>
+	<string>Murmur listens while you hold fn, or after you tap it twice, and turns your speech into text.</string>
 </dict>
 </plist>

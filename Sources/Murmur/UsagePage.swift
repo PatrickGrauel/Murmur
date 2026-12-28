@@ -13,72 +13,141 @@ struct ModelPicker: View {
     @Bindable var settings: Settings
 
     var body: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 1) {
-                Text("Model").font(.callout)
-                Text(settings.model == .haiku ? "Fastest and cheapest" : "More careful, slower, about 20× the price")
-                    .font(.caption).foregroundStyle(.secondary)
+        // Side by side in the window, stacked in the narrow panel.
+        ViewThatFits(in: .horizontal) {
+            HStack {
+                VStack(alignment: .leading, spacing: 1) { labels }
+                Spacer()
+                picker.fixedSize()
             }
-            Spacer()
-            Picker("Model", selection: $settings.model) {
-                ForEach(ClaudeModel.allCases, id: \.self) { Text($0.name) }
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .firstTextBaseline) {
+                    labels
+                    Spacer(minLength: 0)
+                }
+                picker.buttonSizing(.flexible)
             }
-            .pickerStyle(.segmented).tint(.selection)
-            .labelsHidden()
-            .fixedSize()
+        }
+    }
+
+    @ViewBuilder private var labels: some View {
+        Text("Model").font(.callout)
+        Text(detail).font(.caption).foregroundStyle(.secondary)
+    }
+
+    private var picker: some View {
+        Picker("Model", selection: $settings.model) {
+            ForEach(TextModel.allCases, id: \.self) { Text($0.name) }
+        }
+        .pickerStyle(.segmented).tint(.selection)
+        .labelsHidden()
+    }
+
+    private var detail: String {
+        switch settings.model {
+        case .haiku: "Fast and cheap"
+        case .sonnet: "Careful, slower, about 20× the price"
+        case .luna: "By OpenAI, priced like Haiku"
         }
     }
 }
 
 struct UsagePage: View {
     @Bindable var settings: Settings
+    @State private var isResetting = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
-            PageHeader(title: "Usage", detail: "Murmur saves these counts on your Mac, never what you said.") {}
+            PageHeader(title: "Usage", detail: "Murmur saves these counts on your Mac, never what you said.") {
+                Button("Reset…") { isResetting = true }
+                    .disabled(settings.usage == UsageLog())
+                    .confirmationDialog("Reset all usage statistics?", isPresented: $isResetting) {
+                        Button("Reset", role: .destructive, action: settings.resetUsage)
+                    } message: {
+                        Text("Words, dictations, tokens and costs go back to zero for every day. This can't be undone."
+                             + (settings.hasCap ? " Your monthly spending cap also starts counting from zero again." : ""))
+                    }
+            }
             WordTiles(usage: settings.usage)
             WordChart(usage: settings.usage)
-            costs
+            CostCard(usage: settings.usage)
             CapCard(settings: settings)
             ModelPicker(settings: settings).padding(16).modifier(Card())
         }
     }
+}
 
-    private var costs: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Claude").font(.headline)
+/// What each model used and cost.
+private struct CostCard: View {
+    let usage: UsageLog
+    @State private var period: UsageLog.Period? = .month
+
+    var body: some View {
+        let models = usage.models(period)
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text("AI costs").font(.headline)
+                Spacer()
+                Picker("Period", selection: $period) {
+                    Text("Today").tag(UsageLog.Period?.some(.day))
+                    Text("Week").tag(UsageLog.Period?.some(.week))
+                    Text("Month").tag(UsageLog.Period?.some(.month))
+                    Text("Total").tag(UsageLog.Period?.none)
+                }
+                .pickerStyle(.segmented).tint(.selection)
+                .labelsHidden()
+                .fixedSize()
+            }
             Grid(alignment: .trailing, horizontalSpacing: 24, verticalSpacing: 9) {
                 GridRow {
-                    Text("").gridColumnAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                    Text("Model").gridColumnAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                    Text("Requests")
                     Text("Tokens in")
                     Text("Tokens out")
                     Text("Cost").frame(minWidth: 70, alignment: .trailing)
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)
-                row("Today", settings.usage.totals(.day))
-                row("This week", settings.usage.totals(.week))
-                row("This month", settings.usage.totals(.month))
+                ForEach(models) { use in
+                    GridRow {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(use.name)
+                            if use.isSpeech {
+                                Text("OpenAI speech, \((use.totals.seconds / 60).formatted(.number.precision(.fractionLength(1)))) minutes")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        Text(use.isEarlier ? "–" : use.totals.requests.formatted())
+                        Text(use.isSpeech ? "–" : use.totals.inputTokens.formatted())
+                        Text(use.isSpeech ? "–" : use.totals.outputTokens.formatted())
+                        Text(use.totals.cost.dollars)
+                    }
+                }
+                if models.isEmpty {
+                    GridRow { Text("Nothing used yet").foregroundStyle(.secondary).gridCellColumns(5).gridCellAnchor(.leading) }
+                }
                 Divider()
-                row("Total", settings.usage.total).fontWeight(.semibold)
+                GridRow {
+                    Text("All")
+                    Text("")
+                    Text(sum.inputTokens.formatted())
+                    Text(sum.outputTokens.formatted())
+                    Text(sum.cost.dollars)
+                }
+                .fontWeight(.semibold)
             }
             .monospacedDigit()
-            Text("Calculated from the tokens Claude reports and list prices. Requests that time out may be billed without being counted. Your Console account has the exact bill.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            Text(note(models)).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .padding(16)
         .modifier(Card())
     }
 
-    private func row(_ title: String, _ totals: UsageLog.Totals) -> some View {
-        GridRow {
-            Text(title)
-            Text(totals.inputTokens.formatted())
-            Text(totals.outputTokens.formatted())
-            Text(totals.cost.dollars)
-        }
+    private var sum: UsageLog.Totals { period.map { usage.totals($0) } ?? usage.total }
+
+    private func note(_ models: [UsageLog.ModelUse]) -> String {
+        (models.contains(where: \.isEarlier) ? "“Earlier” is from before Murmur counted each model. " : "")
+            + "Apple's speech recognition is free and not listed. Costs are calculated from list prices. Requests that time out may be billed without being counted. Your Anthropic or OpenAI account has the exact bill."
     }
 }
 
@@ -194,7 +263,7 @@ private struct CapCard: View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Monthly spending cap").font(.headline)
-                    Text("At the cap, Murmur stops calling Claude and pastes your words unpolished until next month.")
+                    Text("At the cap, Murmur stops using paid services until next month: Apple recognizes your speech and your words are pasted unpolished.")
                         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer()

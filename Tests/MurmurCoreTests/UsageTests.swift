@@ -14,12 +14,13 @@ struct UsageTests {
     }
 
     @Test func costsFollowThePriceList() {
-        func cost(_ model: ClaudeModel, _ input: Int, _ output: Int) -> Double {
+        func cost(_ model: TextModel, _ input: Int, _ output: Int) -> Double {
             TokenUsage(model: model, input: input, output: output).cost
         }
         #expect(abs(cost(.haiku, 100_000, 100_000) - 0.06) < 1e-9)
         #expect(abs(cost(.haiku, 200_000, 100_000) - 0.35) < 1e-9)
         #expect(abs(cost(.sonnet, 1_000_000, 1_000_000) - 12) < 1e-9)
+        #expect(abs(cost(.luna, 1_000_000, 1_000_000) - 0.6) < 1e-9)
     }
 
     @Test func periodsAddUp() throws {
@@ -39,6 +40,38 @@ struct UsageTests {
         #expect(abs(log.total.cost - 0.003) < 1e-9)
         #expect(log.history(.month, count: 3, until: now, calendar: calendar).map(\.totals.words) == [0, 80, 70])
         #expect(try JSONDecoder().decode(UsageLog.self, from: JSONEncoder().encode(log)) == log)
+    }
+
+    @Test func speechOnlyAddsToTheCost() {
+        var log = UsageLog()
+        log.addSpeech(seconds: 3600)
+        #expect(abs(log.total.cost - 0.27) < 1e-9 && log.total.words == 0 && log.total.inputTokens == 0)
+    }
+
+    @Test func modelsAreCountedSeparately() throws {
+        var log = UsageLog()
+        let now = date(2026, 12, 29)
+        log.add(TokenUsage(model: .haiku, input: 1000, output: 100), at: now, calendar: calendar)
+        log.add(TokenUsage(model: .haiku, input: 500, output: 50), at: now, calendar: calendar)
+        log.add(TokenUsage(model: .luna, input: 10, output: 1), at: date(2026, 11, 3), calendar: calendar)
+        log.addSpeech(seconds: 120, at: now, calendar: calendar)
+
+        let today = log.models(.day, containing: now, calendar: calendar)
+        #expect(today.map(\.name) == ["gpt-transcribe", "Haiku"])
+        #expect(today[0].isSpeech && today[0].totals.seconds == 120)
+        #expect(today[1].totals.requests == 2 && today[1].totals.inputTokens == 1500 && today[1].totals.outputTokens == 150)
+        #expect(log.models(nil, containing: now, calendar: calendar).map(\.name) == ["gpt-transcribe", "Haiku", "GPT Luna"])
+        #expect(try JSONDecoder().decode(UsageLog.self, from: JSONEncoder().encode(log)) == log)
+    }
+
+    @Test func logsFromBeforeModelsWereCountedStillOpen() throws {
+        let old = #"{"days":{"2026-12-28":{"outputTokens":7809,"dictations":77,"inputTokens":80113,"words":3457,"cost":0.0119158}}}"#
+        var log = try JSONDecoder().decode(UsageLog.self, from: Data(old.utf8))
+        log.add(TokenUsage(model: .haiku, input: 1000, output: 100), at: date(2026, 12, 28), calendar: calendar)
+        let uses = log.models(.day, containing: date(2026, 12, 28), calendar: calendar)
+        #expect(log.total.words == 3457)
+        #expect(uses.map(\.isEarlier) == [false, true])
+        #expect(uses[1].totals.inputTokens == 80113 && abs(uses[1].totals.cost - 0.0119158) < 1e-9)
     }
 
     @Test func countsWordsInAnyLanguage() {

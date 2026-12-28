@@ -97,10 +97,10 @@ struct PolisherTests {
 
     @Test func onlyLastingProblemsHaveARemedy() {
         for error in [PolishError.outOfCredit, .billing, .spendLimit, .keyRejected, .keyNeedsWorkspace, .notPermitted] {
-            #expect(error.remedy != nil)
+            #expect(error.remedy(for: .anthropic) != nil)
         }
         for error in [PolishError.rateLimited, .unavailable(529), .timedOut, .offline, .refused, .unusableReply, .http(400)] {
-            #expect(error.remedy == nil)
+            #expect(error.remedy(for: .anthropic) == nil)
         }
     }
 

@@ -1,30 +1,34 @@
 import Foundation
+import MurmurCore
 import Security
 
-/// The API key lives only here: one generic password in the login keychain.
+/// The API keys live only here: one generic password per provider in the login keychain.
 @MainActor
 enum Keychain {
-    private static let query: [CFString: Any] = [
-        kSecClass: kSecClassGenericPassword,
-        kSecAttrService: "local.murmur.app",
-        kSecAttrAccount: "anthropic-api-key",
-    ]
+    private static func query(_ provider: Provider) -> [CFString: Any] {
+        [
+            kSecClass: kSecClassGenericPassword,
+            kSecAttrService: "local.murmur.app",
+            kSecAttrAccount: provider == .anthropic ? "anthropic-api-key" : "openai-api-key",
+        ]
+    }
 
-    static var apiKey: String? {
+    static func apiKey(for provider: Provider) -> String? {
         var result: CFTypeRef?
-        let read = query.merging([kSecReturnData: true, kSecMatchLimit: kSecMatchLimitOne]) { $1 }
+        let read = query(provider).merging([kSecReturnData: true, kSecMatchLimit: kSecMatchLimitOne]) { $1 }
         guard SecItemCopyMatching(read as CFDictionary, &result) == errSecSuccess,
               let data = result as? Data else { return nil }
         return String(data: data, encoding: .utf8)
     }
 
     /// Checks for the item without reading the secret.
-    static var hasKey: Bool {
-        SecItemCopyMatching(query as CFDictionary, nil) == errSecSuccess
+    static func hasKey(for provider: Provider) -> Bool {
+        SecItemCopyMatching(query(provider) as CFDictionary, nil) == errSecSuccess
     }
 
     /// Saves the key, or removes it when `key` is empty.
-    static func save(_ key: String) throws {
+    static func save(_ key: String, for provider: Provider) throws {
+        let query = query(provider)
         var status: OSStatus
         if key.isEmpty {
             status = SecItemDelete(query as CFDictionary)

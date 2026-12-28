@@ -1,7 +1,7 @@
 import MurmurCore
 import SwiftUI
 
-/// The bars in the recording pill. They ripple outwards with the voice, sway while Claude works,
+/// The bars in the recording pill. They ripple outwards with the voice, sway while the AI works,
 /// and settle into the Murmur mark when the text is in.
 struct VoiceBars: View {
     enum Motion { case voice(LevelMeter), working, done }

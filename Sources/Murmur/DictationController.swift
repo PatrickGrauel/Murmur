@@ -1,4 +1,5 @@
 import AppKit
+import AVFAudio
 import MurmurCore
 
 /// Runs a dictation from key press to paste.
@@ -13,7 +14,7 @@ final class DictationController {
 
     private struct Recording {
         let recorder: Recorder
-        let transcript: Task<String, any Error>
+        let transcript: Task<Heard, any Error>
         let target: NSRunningApplication?
         let language: Language
         let style: WritingStyle
@@ -28,11 +29,13 @@ final class DictationController {
     @ObservationIgnored var takesDictation: () -> Bool = { false }
     /// One line for the panel about the last problem. Never contains dictated text.
     private(set) var notice: String?
-    /// An account or key problem, until Claude works again or the key changes.
+    /// An account or key problem with cleaning up text, until that works again or the key changes.
     private(set) var apiProblem: PolishError.Remedy?
+    /// The same for OpenAI's speech recognition.
+    private(set) var speechProblem: PolishError.Remedy?
     /// Kept in memory only.
     private(set) var lastDictation: String?
-    /// The last thing Claude rewrote. Kept in memory only.
+    /// The last text that was rewritten. Kept in memory only.
     private(set) var lastChange: TextChange?
     private(set) var downloading: Language?
     /// Words the user corrected by typing, waiting for a yes or no. Kept in memory only.
@@ -41,6 +44,7 @@ final class DictationController {
 
     private let settings: Settings
     private let polisher: Polisher
+    private let openAI: OpenAITranscriber
     private var recording: Recording? { didSet { stateChanged() } }
     private var pending = 0 { didSet { stateChanged() } }
     private var lastPaste: Task<Void, Never>?
@@ -51,6 +55,7 @@ final class DictationController {
     init(settings: Settings) {
         self.settings = settings
         polisher = Polisher(onUsage: { usage in Task { @MainActor in settings.count(usage) } })
+        openAI = OpenAITranscriber(onUsage: { seconds in Task { @MainActor in settings.countSpeech(seconds: seconds) } })
     }
 
     var state: State {
@@ -99,10 +104,7 @@ final class DictationController {
             report("Couldn't record: \(error.localizedDescription)")
             return
         }
-        // Transcribing starts right away, so little is left to do on release.
-        let transcript = Task { [language = settings.language, audio = recorder.audio] in
-            try await Transcriber.transcribe(audio, language: language)
-        }
+        let transcript = transcribe(recorder.audio)
         // Safety net for a forgotten hands-free recording or a missed key release.
         let limit = Task { [weak self] in
             try await Task.sleep(for: .seconds(600))
@@ -112,6 +114,21 @@ final class DictationController {
             recorder: recorder, transcript: transcript, target: target, language: settings.language,
             style: settings.style(for: target), limit: limit)
         onFeedback?(.recording(recorder.meter, settings.language))
+    }
+
+    private func transcribe(_ audio: AsyncStream<AVReadOnlyAudioPCMBuffer>) -> Task<Heard, any Error> {
+        let language = settings.language
+        // Without a key or at the cap, nothing is sent and Apple's recognition is used.
+        guard settings.speech == .openAI, !settings.isCapReached, let key = Keychain.apiKey(for: .openAI) else {
+            // Transcribing starts right away, so little is left to do on release.
+            return Task { Heard(text: try await Transcriber.transcribe(audio, language: language)) }
+        }
+        let languages = [language] + settings.languages.filter { $0 != language }
+        return Task { [openAI, words = settings.dictionary.map(\.word)] in
+            try await openAI.transcribe(audio, languages: languages, words: words, apiKey: key) {
+                try await Transcriber.transcribe($0, language: language)
+            }
+        }
     }
 
     private func cancel() {
@@ -138,13 +155,18 @@ final class DictationController {
             // Catch the end of the last word: audio arrives in 100 ms pieces.
             try? await Task.sleep(for: .milliseconds(200))
             recording.recorder.stop()
-            let result = await text(from: recording.transcript, style: recording.style)
+            guard let heard = await heard(recording.transcript) else {
+                await previous?.value
+                return
+            }
+            let result = await polished(heard.text, style: recording.style)
             await previous?.value
-            guard let result else { return }
             lastDictation = result.text
             let pasted = await Paster.paste(result.text, into: recording.target) {
                 if let error = result.error, error != .noKey {
-                    report(error, consequence: "Pasted without polish")
+                    apiProblem = report(error, from: settings.model.provider, consequence: "Pasted without polish") ?? apiProblem
+                } else if let problem = heard.problem {
+                    speechProblem = report(problem, from: .openAI, consequence: "Used Apple's speech recognition") ?? speechProblem
                 } else {
                     tell(.done)
                 }
@@ -156,7 +178,7 @@ final class DictationController {
 
     // MARK: Learning words
 
-    /// Learned words only help Claude, so without it there's nothing to look for.
+    /// Learned words only help the AI cleanup, so without it there's nothing to look for.
     private func watchForFixes(of text: String, in app: NSRunningApplication, language: Language) {
         guard settings.suggestsWords, settings.polish || settings.autoTransform != nil else { return fixes.stop() }
         fixes.watch(text, in: app, language: language, dictionary: settings.dictionary, declined: declined) { [weak self] fix in
@@ -180,7 +202,7 @@ final class DictationController {
     /// Rewrites the text selected in the app in front.
     func transform(_ transform: Transform) {
         guard Permissions.accessibility else { return report("Accessibility access is off") }
-        if settings.isCapReached { return report("Text not changed: \(PolishError.capReached.message)") }
+        if settings.isCapReached { return report("Text not changed: \(PolishError.capReached.message(for: settings.model.provider))") }
         guard let target = NSWorkspace.shared.frontmostApplication, target != .current else {
             return report("Select text in another app first")
         }
@@ -193,8 +215,12 @@ final class DictationController {
                 return report("Select some text first, then press the shortcut")
             }
             tell(.working)
-            let result = await polisher.transform(original, with: transform, model: settings.model, apiKey: Keychain.apiKey)
-            if let error = result.error { return report(error, consequence: "Text not changed") }
+            let model = settings.model
+            let result = await polisher.transform(original, with: transform, model: model, apiKey: Keychain.apiKey(for: model.provider))
+            if let error = result.error {
+                apiProblem = report(error, from: model.provider, consequence: "Text not changed") ?? apiProblem
+                return
+            }
             notice = nil
             apiProblem = nil
             lastChange = TextChange(title: transform.name, before: original, after: result.text)
@@ -203,32 +229,38 @@ final class DictationController {
         }
     }
 
-    private func text(from transcript: Task<String, any Error>, style: WritingStyle) async -> PolishResult? {
-        let heard: String
+    private func heard(_ transcript: Task<Heard, any Error>) async -> Heard? {
+        let heard: Heard
         do { heard = try await transcript.value } catch {
             report("Transcription failed: \(error.localizedDescription)")
             return nil
         }
-        if heard.isEmpty {
+        if heard.text.isEmpty {
             report("No speech heard")
             return nil
         }
-        settings.countDictation(heard)
+        if heard.byOpenAI { speechProblem = nil }
+        settings.countDictation(heard.text)
+        return heard
+    }
+
+    private func polished(_ heard: String, style: WritingStyle) async -> PolishResult {
         let dictionary = settings.dictionary
         let raw = dictionary.corrected(heard)
         guard settings.autoTransform != nil || settings.polish else { return PolishResult(text: raw, error: nil) }
         if settings.isCapReached { return PolishResult(text: raw, error: .capReached) }
 
+        let model = settings.model, key = Keychain.apiKey(for: model.provider)
         let result: PolishResult
         let title: String
         if let transform = settings.autoTransform {
             title = transform.name
             result = await polisher.transform(
-                raw, with: transform, isTranscript: true, dictionary: dictionary, model: settings.model, apiKey: Keychain.apiKey)
+                raw, with: transform, isTranscript: true, dictionary: dictionary, model: model, apiKey: key)
         } else {
             title = "Dictation"
             result = await polisher.polish(
-                raw, style: style, dictionary: dictionary, model: settings.model, apiKey: Keychain.apiKey)
+                raw, style: style, dictionary: dictionary, model: model, apiKey: key)
         }
         if result.error == nil {
             apiProblem = nil
@@ -237,16 +269,22 @@ final class DictationController {
         return result
     }
 
-    /// Forgets a problem that was about the old key.
-    func keyChanged() { apiProblem = nil }
+    /// Forgets problems that were about an old key or a service that's no longer used.
+    func forgetProblems() {
+        apiProblem = nil
+        speechProblem = nil
+    }
 
     /// Problems that need action get their own card in the panel, which outlasts the next dictation.
-    private func report(_ error: PolishError, consequence: String) {
-        let problem = "\(consequence): \(error.message)"
-        guard let remedy = error.remedy else { return report(problem) }
+    private func report(_ error: PolishError, from provider: Provider, consequence: String) -> PolishError.Remedy? {
+        let problem = "\(consequence): \(error.message(for: provider))"
+        guard let remedy = error.remedy(for: provider) else {
+            report(problem)
+            return nil
+        }
         notice = nil
-        apiProblem = remedy
         tell(.message(problem))
+        return remedy
     }
 
     private func report(_ problem: String) {

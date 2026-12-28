@@ -1,7 +1,7 @@
 import AppKit
 import MurmurCore
 
-/// Everything that survives a restart. The API key is separate, in the Keychain.
+/// Everything that survives a restart. The API keys are separate, in the Keychain.
 @MainActor @Observable
 final class Settings {
     enum SetupProgress: String { case started, finished }
@@ -16,7 +16,10 @@ final class Settings {
     var polish = UserDefaults.standard.object(forKey: "polish") as? Bool ?? true {
         didSet { UserDefaults.standard.set(polish, forKey: "polish") }
     }
-    var model = stored("model") ?? ClaudeModel.haiku { didSet { store(model, "model") } }
+    var model = stored("model") ?? TextModel.haiku { didSet { store(model, "model") } }
+
+    /// What turns speech into text. OpenAI is opt-in: it costs money and gets the recordings.
+    var speech = stored("speech") ?? SpeechEngine.apple { didSet { store(speech, "speech") } }
 
     var theme = stored("theme") ?? Theme.auto { didSet { store(theme, "theme") } }
 
@@ -76,6 +79,10 @@ final class Settings {
     func countDictation(_ text: String) { usage.addDictation(words: UsageLog.words(in: text)) }
 
     func count(_ tokens: TokenUsage) { usage.add(tokens) }
+
+    func countSpeech(seconds: Double) { usage.addSpeech(seconds: seconds) }
+
+    func resetUsage() { usage = UsageLog() }
 
     // MARK: Languages
 

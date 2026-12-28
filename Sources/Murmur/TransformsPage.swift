@@ -10,7 +10,7 @@ struct TransformsPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
             PageHeader(title: "Transforms",
-                       detail: "Select text in any app and press a shortcut. Claude rewrites it in place.") {
+                       detail: "Select text in any app and press a shortcut. AI rewrites it in place.") {
                 Toggle("Transforms", isOn: $settings.transformsOn).toggleStyle(.switch).labelsHidden().tint(.brandCoral)
             }
 
@@ -34,7 +34,7 @@ struct TransformsPage: View {
 
                 HStack(spacing: 6) {
                     KeyCap("⌥ O")
-                    Text("shows what Claude changed last.").font(.callout).foregroundStyle(.secondary)
+                    Text("shows what the AI changed last.").font(.callout).foregroundStyle(.secondary)
                 }
             }
             .disabled(!settings.transformsOn)
@@ -122,7 +122,7 @@ struct TransformEditor: View {
             TextField("Description", text: $transform.summary, prompt: Text("Short description"))
 
             HStack {
-                Text("What should Claude do with the text?").font(.headline)
+                Text("What should the AI do with the text?").font(.headline)
                 Spacer()
                 Button("Import from File…") { isImporting = true }.controlSize(.small)
             }

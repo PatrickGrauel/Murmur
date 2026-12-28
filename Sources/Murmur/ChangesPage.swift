@@ -2,14 +2,14 @@ import AppKit
 import MurmurCore
 import SwiftUI
 
-/// The last text Claude rewrote, word by word.
+/// The last text the AI rewrote, word by word.
 struct ChangesPage: View {
     let change: TextChange?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
             PageHeader(title: "Changes",
-                       detail: "What Claude changed last. It's kept in memory only and gone when you quit.") {}
+                       detail: "What the AI changed last. It's kept in memory only and gone when you quit.") {}
             if let change {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack {
@@ -24,7 +24,7 @@ struct ChangesPage: View {
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if change.before == change.after {
-                        Text("Claude left this as it was.").font(.callout).foregroundStyle(.secondary)
+                        Text("The AI left this as it was.").font(.callout).foregroundStyle(.secondary)
                     }
                 }
                 .padding(18)

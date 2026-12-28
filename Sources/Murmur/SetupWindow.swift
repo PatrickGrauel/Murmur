@@ -96,7 +96,6 @@ private struct SetupView: View {
     @State private var microphone = Permissions.microphone
     @State private var accessibility = Permissions.accessibility
     @State private var fnIsFree = !Permissions.fnHasSystemAction
-    @State private var hasKey = Keychain.hasKey
     @State private var hasDictated = false
 
     private var step: SetupStep { navigation.step }
@@ -167,7 +166,7 @@ private struct SetupView: View {
     private var detail: String {
         switch step {
         case .microphone:
-            "Murmur turns your voice into text in any app. It listens only while you record, and your voice never leaves this Mac."
+            "Murmur turns your voice into text in any app. It listens only while you record, and your voice stays on this Mac unless you choose OpenAI's speech recognition later."
         case .accessibility:
             "macOS calls this Accessibility. Murmur uses it to notice the fn key and to put the text where your cursor is."
         case .fnKey:
@@ -178,7 +177,7 @@ private struct SetupView: View {
             hasDictated ? "In other apps, the text appears where your cursor is, so click into a text field first."
                 : "The text will appear in the box below."
         case .polish:
-            "Optional. Claude, an AI made by Anthropic, can remove the ums and fix the punctuation. The text of your dictations is then sent to Anthropic."
+            "Optional. AI can remove the ums and fix the punctuation. The text of your dictations is then sent to \(settings.model.provider.name)."
         }
     }
 
@@ -198,10 +197,10 @@ private struct SetupView: View {
         case .tryIt: TryStep(settings: settings, dictation: dictation, hasDictated: $hasDictated)
         case .polish:
             VStack(alignment: .leading, spacing: 12) {
-                PolishSection(settings: settings, hasKey: $hasKey, keyChanged: dictation.keyChanged)
+                PolishSection(settings: settings, changed: dictation.forgetProblems)
                     .padding(16)
                     .modifier(Card())
-                Text("You need your own API key, and Anthropic bills you for what you use. A typical dictation costs well under a cent. You can add a key later from the menu bar.")
+                Text("You need your own API key, and \(settings.model.provider.name) bills you for what you use. A typical dictation costs well under a cent. You can add a key later from the menu bar.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }

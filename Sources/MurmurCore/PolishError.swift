@@ -19,23 +19,24 @@ public enum PolishError: Error, Equatable, Sendable {
     case unusableReply
 
     /// One short line for the pill. Never contains dictated text or the key.
-    public var message: String {
-        switch self {
+    public func message(for provider: Provider) -> String {
+        let service = provider.service
+        return switch self {
         case .noKey: "no API key set"
         case .capReached: "monthly spending cap reached"
-        case .outOfCredit: "your API credit has run out"
-        case .billing: "there's a problem with your API billing"
-        case .spendLimit: "your API spend limit is reached"
-        case .keyRejected: "API key is invalid or expired"
+        case .outOfCredit: "your \(provider.name) API credit has run out"
+        case .billing: "there's a problem with your \(provider.name) API billing"
+        case .spendLimit: "your \(provider.name) API spend limit is reached"
+        case .keyRejected: "\(provider.name) API key is invalid or expired"
         case .keyNeedsWorkspace: "API key isn't tied to a workspace"
-        case .notPermitted: "API key isn't allowed to use Claude"
+        case .notPermitted: "API key isn't allowed to use \(service)"
         case .rateLimited: "too many requests, try again shortly"
-        case .unavailable(let code): "Claude is unavailable right now (\(code))"
-        case .http(let code): "API error \(code)"
-        case .timedOut: "Claude took too long"
-        case .offline: "couldn't reach Claude"
-        case .refused: "Claude declined the request"
-        case .unusableReply: "unusable reply from Claude"
+        case .unavailable(let code): "\(service) is unavailable right now (\(code))"
+        case .http(let code): "\(service) API error \(code)"
+        case .timedOut: "\(service) took too long"
+        case .offline: "couldn't reach \(service)"
+        case .refused: "\(service) declined the request"
+        case .unusableReply: "unusable reply from \(service)"
         }
     }
 
@@ -45,34 +46,52 @@ public enum PolishError: Error, Equatable, Sendable {
     }
 
     /// Set for account and key problems. Everything else may well work next time.
-    public var remedy: Remedy? {
-        switch self {
+    public func remedy(for provider: Provider) -> Remedy? {
+        let name = provider.name, console = provider.console
+        return switch self {
         case .outOfCredit:
-            Remedy(title: "Your API credit has run out", advice: "Add credit in the Claude Console.",
-                   button: "Open Billing", url: Self.billingPage)
+            Remedy(title: "Your \(name) API credit has run out", advice: "Add credit in the \(console).",
+                   button: "Open Billing", url: provider.billingPage)
         case .billing:
-            Remedy(title: "Problem with your API billing", advice: "Check your payment details in the Claude Console.",
-                   button: "Open Billing", url: Self.billingPage)
+            Remedy(title: "Problem with your \(name) API billing", advice: "Check your payment details in the \(console).",
+                   button: "Open Billing", url: provider.billingPage)
         case .spendLimit:
-            Remedy(title: "API spend limit reached", advice: "Raise the limit in the Claude Console, or wait until it resets.",
-                   button: "Open Limits", url: URL(string: "https://platform.claude.com/spending/spend-limits")!)
+            Remedy(title: "\(name) API spend limit reached", advice: "Raise the limit in the \(console), or wait until it resets.",
+                   button: "Open Limits", url: provider.limitsPage)
         case .keyRejected:
-            Remedy(title: "API key is invalid or expired", advice: "Use Change… below to paste it again or add a new one.",
-                   button: "Open API Keys", url: Self.keysPage)
+            Remedy(title: "\(name) API key is invalid or expired", advice: "Use Change… next to the key to paste it again or add a new one.",
+                   button: "Open API Keys", url: provider.keysPage)
         case .keyNeedsWorkspace:
-            Remedy(title: "API key isn't tied to a workspace", advice: "Create one scoped to a single workspace, then add it with Change… below.",
-                   button: "Open API Keys", url: Self.keysPage)
+            Remedy(title: "API key isn't tied to a workspace", advice: "Create one scoped to a single workspace, then add it with Change… next to the key.",
+                   button: "Open API Keys", url: provider.keysPage)
         case .notPermitted:
-            Remedy(title: "API key isn't allowed to use Claude", advice: "Check the key and its workspace in the Claude Console.",
-                   button: "Open API Keys", url: Self.keysPage)
+            Remedy(title: "API key isn't allowed to use \(provider.service)", advice: "Check the key and its permissions in the \(console).",
+                   button: "Open API Keys", url: provider.keysPage)
         default: nil
         }
     }
 
-    private static let billingPage = URL(string: "https://platform.claude.com/spending/billing")!
-    private static let keysPage = URL(string: "https://platform.claude.com/keys/api-keys")!
+    /// Reads an error response from OpenAI. See developers.openai.com/api/docs/guides/error-codes.
+    init(openAIStatus status: Int, body: Data) {
+        struct Reply: Decodable {
+            struct Problem: Decodable { let code: String?, type: String? }
+            let error: Problem
+        }
+        let problem = (try? JSONDecoder().decode(Reply.self, from: body))?.error
+        let code = problem?.code ?? ""
+        self = switch status {
+        case 401: .keyRejected
+        case 403: .notPermitted
+        // Account problems share a status with ordinary rate limits.
+        case 429 where code.hasSuffix("_limit_exceeded") && code != "rate_limit_exceeded": .spendLimit
+        case 429 where [code, problem?.type].contains("insufficient_quota") || code == "credit_balance_exhausted": .outOfCredit
+        case 429: .rateLimited
+        case 500...: .unavailable(status)
+        default: .http(status)
+        }
+    }
 
-    /// Reads an error response. See platform.claude.com/docs/en/api/errors.
+    /// Reads an error response from Anthropic. See platform.claude.com/docs/en/api/errors.
     init(status: Int, body: Data) {
         struct Reply: Decodable {
             struct Details: Decodable { let error_code: String? }

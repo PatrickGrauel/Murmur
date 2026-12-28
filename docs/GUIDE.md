@@ -12,14 +12,14 @@ Everything Murmur does, in detail. New here? Start with the [README](../README.m
 | Rewrite selected text | Option+1 Polish, Option+2 Prompt Engineer, Option+3 Grammar Ninja |
 | Copy text from the screen | Left Cmd+D, then drag over an area |
 | Copy a picture of the screen | Left Cmd+S, then drag over an area |
-| See what Claude changed last | Option+O |
+| See what the AI changed last | Option+O |
 | Change language or model, turn polish on or off | Menu bar icon |
 | Add languages and dictionary words, set styles, edit transforms, see usage, change the theme | Menu bar icon, then the matching row or **+** |
 | Get the last text again | Menu bar icon, then **Copy** under Last dictation |
 
 While you speak, a pill at the bottom of the screen moves with your voice and shows the language it's listening for. It sways while the text is being prepared, then settles into the Murmur logo when the text is in. If something went wrong, the pill says what.
 
-If Claude can't be used because of your account or key (no credit, a spend limit, an invalid or expired key), the panel also shows what to do, until Claude works again or you change the key.
+If Claude or OpenAI can't be used because of your account or key (no credit, a spend limit, an invalid or expired key), the panel also shows what to do, until it works again or you change the key.
 
 **Theme** under Settings changes the panel, the settings window and the recording pill: light, black, glass, or auto to follow your Mac.
 
@@ -35,15 +35,23 @@ If another dictation app uses fn or the same Option shortcuts, quit it or change
 
 The first launch opens a setup window: microphone, Accessibility, the fn key, your language, a test dictation, and an optional API key. Only the two permissions are required. If you close it early, it opens again the next time Murmur starts, and the menu bar panel has a **Continue…** button. To go through it again later, use **Open Setup…** under Settings.
 
+## Speech recognition
+
+Apple's speech recognition is the default. It's free, works offline, runs on the Mac and is enough for most dictation.
+
+OpenAI's is overkill in most cases. It's only recommended if what you say is complex, such as many technical terms or names, or mixed languages.
+
+Under Settings you can switch to OpenAI's `gpt-transcribe` with your own OpenAI key. It costs $0.0045 per minute of speech, about $0.27 per hour. It gets your languages and up to 100 dictionary words as hints. The recording is sent when you stop speaking. If OpenAI can't be used, or the spending cap is reached, Apple's recognition takes over. Silent recordings aren't sent.
+
 ## Styles
 
 Murmur picks a style by the app in front: personal messages, work messages, email or everything else. For websites it reads the browser window's title. You can assign more apps to a group. Styles are part of polishing, so they need it turned on.
 
 ## Dictionary
 
-For names and words that come out wrong. Each has its correct spelling and, optionally, what it's often heard as. Those mishearings are replaced on the Mac every time, even without Claude. Claude also gets the list with each dictation, so it can fix ones you didn't list where the sentence makes the word clear.
+For names and words that come out wrong. Each has its correct spelling and, optionally, what it's often heard as. Those mishearings are replaced on the Mac every time, even without AI. The cleanup AI also gets the list with each dictation, so it can fix ones you didn't list where the sentence makes the word clear.
 
-Murmur also suggests words. If you fix a name by typing within a minute of dictating it, a question appears at the bottom of the screen: **Add** or **No**. Nothing is saved without your answer, and an unanswered question waits in the menu bar panel. A word added this way is a hint for Claude, not a fixed replacement. This works in apps that let other apps read their text fields; in others nothing happens. Turn it off with **Suggest words I correct** on the Dictionary page.
+Murmur also suggests words. If you fix a name by typing within a minute of dictating it, a question appears at the bottom of the screen: **Add** or **No**. Nothing is saved without your answer, and an unanswered question waits in the menu bar panel. A word added this way is a hint for the AI, not a fixed replacement. This works in apps that let other apps read their text fields; in others nothing happens. Turn it off with **Suggest words I correct** on the Dictionary page.
 
 ## Transforms
 
@@ -59,13 +67,19 @@ The left Cmd key matters: Murmur keeps left Cmd+D and left Cmd+S from other apps
 
 ## Usage and cost
 
-Costs are calculated from the tokens Claude reports and Anthropic's list prices. The spending cap is per calendar month and checked before each request, so the request that crosses it still completes. After that, dictations are pasted unpolished.
+The Usage page shows requests, tokens and cost for each model, for today, this week, this month or in total. OpenAI speech recognition has its own line, in minutes. Older counts that weren't split by model are shown as **Earlier, any model**.
+
+**Reset…** sets all statistics back to zero. The spending cap uses the same counts, so it starts from zero too.
+
+Costs are calculated from list prices, using the tokens Anthropic and OpenAI report and the length of recordings sent to OpenAI. The spending cap is per calendar month and checked before each request, so the request that crosses it still completes. After that, Apple recognizes your speech and dictations are pasted unpolished.
 
 ## Privacy
 
-- Audio never leaves the Mac. Transcripts go to Anthropic's API only if polish or "Apply after every dictation" is on, and selected text only when you use a transform. Your dictionary goes along with each transcript.
+- Audio leaves the Mac only if you switch speech recognition to OpenAI. Then each recording goes to OpenAI's API, with your languages and dictionary words.
+- Transcripts go to Anthropic's API, or OpenAI's if you chose GPT Luna, only if polish or "Apply after every dictation" is on, and selected text only when you use a transform. Your dictionary goes along with each transcript.
 - Screen captures are read on the Mac and never sent. macOS hands each one over as a temporary file, which Murmur deletes right after reading it.
 - Audio, transcripts and changes are kept in memory only, never written to disk or logged. Usage is saved as daily counts without any text.
 - If **Suggest words I correct** is on, Murmur reads the text field you dictated into for up to a minute after pasting. The text is compared on the Mac, kept in memory only and never sent. Password fields are skipped.
 - Browser window titles are used on the Mac to pick a style and aren't stored or sent.
-- The API key is stored in the login keychain.
+- GPT Luna is asked not to store its responses. Each provider's own data policy applies to what it receives.
+- The API keys are stored in the login keychain.

@@ -11,7 +11,7 @@ struct LanguagesPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
             PageHeader(title: "Languages",
-                       detail: "Transcribed on your Mac. Adding one may download its speech model once.") {
+                       detail: "The languages you dictate in. Adding one may download its speech model once.") {
                 Menu("Add Language") {
                     ForEach(supported.filter { !settings.languages.contains($0) }, id: \.self) { language in
                         Button(language.fullName) {

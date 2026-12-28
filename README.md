@@ -34,12 +34,14 @@ To update later, run the same line again.
 
 ### Optional: turn on AI cleanup
 
-Dictation works without this, and you can skip it during setup. Cleanup and rewriting use Claude, an AI made by Anthropic, and need your own key:
+Dictation works without this, and you can skip it during setup. Cleanup and rewriting use AI, Claude by Anthropic unless you choose otherwise, and need your own key:
 
 1. Create a key at [platform.claude.com](https://platform.claude.com/keys/api-keys).
 2. Click Murmur's menu bar icon, choose **Add Key…** and paste it.
 
 Anthropic bills you for what you use. With the standard model, a typical dictation costs well under a cent. Murmur shows what you've spent, and you can set a monthly limit.
+
+If you'd rather use OpenAI, choose **GPT Luna** as the model and add a key from [platform.openai.com](https://platform.openai.com/api-keys). With the same key, you can also switch **Speech recognition** to OpenAI under Settings. That costs about $0.27 per hour of speech, usually far more than the cleanup, and sends your recordings to OpenAI. For most dictation it's overkill; consider it only if what you say is complex, such as many technical terms or mixed languages.
 
 ## How to use it
 
@@ -60,8 +62,8 @@ The [guide](docs/GUIDE.md) covers everything else, including styles, your dictio
 
 ## Your privacy
 
-- **Your voice never leaves your Mac.** Speech is turned into text on the Mac itself.
-- **Text is sent only for AI features.** With cleanup, or a rewrite applied to every dictation, the text and your dictionary go to Anthropic. With both off, dictations stay on your Mac. Text you select is sent only when you press a rewrite shortcut.
+- **Your voice stays on your Mac, unless you choose otherwise.** Speech is turned into text on the Mac itself. Only if you switch speech recognition to OpenAI are recordings sent there, with your languages and dictionary words.
+- **Text is sent only for AI features.** With cleanup, or a rewrite applied to every dictation, the text and your dictionary go to Anthropic, or to OpenAI if you chose its model. With both off, the text stays on your Mac. Text you select is sent only when you press a rewrite shortcut.
 - **Screen captures are never sent anywhere.**
 - **What you say isn't saved.** Murmur keeps your settings, your dictionary and daily counts, such as the number of words.
 
@@ -70,10 +72,10 @@ The [guide](docs/GUIDE.md) covers everything else, including styles, your dictio
 ## Questions
 
 **Does it cost anything?**
-Murmur is free. Only the optional AI features cost money, and you pay Anthropic for them directly.
+Murmur is free. Only the optional AI features cost money, and you pay Anthropic or OpenAI for them directly.
 
 **Does it work offline?**
-Dictation does, once macOS has downloaded the speech model for your language. AI cleanup needs the internet. Without it, your words are still typed, just not cleaned up.
+Dictation does, with Apple's speech recognition, once macOS has downloaded the speech model for your language. AI cleanup needs the internet. Without it, your words are still typed, just not cleaned up.
 
 **Why do I have to use Terminal?**
 Murmur isn't registered with Apple's notarization service, so macOS blocks it when it's downloaded in a browser. The install command avoids that and checks that the app really comes from the author. You can [read the script](install.sh) first.

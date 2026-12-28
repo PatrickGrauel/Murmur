@@ -40,7 +40,7 @@ struct DictionaryPage: View {
             .padding(16)
             .modifier(Card())
             .onChange(of: settings.suggestsWords) { if !settings.suggestsWords { dictation.stopSuggesting() } }
-            Text("Claude gets this list with every dictation it polishes and uses a word where it sounds right and fits. Keep it to words that really come out wrong: a long list makes mistakes more likely.")
+            Text("The AI gets this list with every dictation it polishes and uses a word where it sounds right and fits. Keep it to words that really come out wrong: a long list makes mistakes more likely.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -57,7 +57,7 @@ struct DictionaryPage: View {
                         .font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 }
                 if !entry.seenAs.isEmpty {
-                    Text("Claude watches for \(entry.seenAs.joined(separator: ", "))")
+                    Text("The AI watches for \(entry.seenAs.joined(separator: ", "))")
                         .font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 }
             }
@@ -104,12 +104,12 @@ struct DictionaryEditor: View {
             VStack(alignment: .leading, spacing: 5) {
                 Text("Often heard as (optional)").font(.headline)
                 TextField("Often heard as", text: $heardAs, prompt: Text("Akun, a gung"))
-                Text("Separate with commas. Murmur replaces these every time, even without Claude, so don't list words you also use normally.")
+                Text("Separate with commas. Murmur replaces these every time, even without AI, so don't list words you also use normally.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             if !seenAs.isEmpty {
                 HStack(alignment: .firstTextBaseline) {
-                    Text("Learned from your edits: \(seenAs.joined(separator: ", ")). Claude decides when to replace these.")
+                    Text("Learned from your edits: \(seenAs.joined(separator: ", ")). The AI decides when to replace these.")
                         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     Spacer()
                     Button("Forget") { seenAs = [] }.controlSize(.small)

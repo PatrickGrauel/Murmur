@@ -27,6 +27,17 @@ struct TranscriberTests {
         }
     }
 
+    /// Without a key nothing is sent, and Apple's recognition gets the converted recording.
+    @Test func fallbackUnderstandsTheConvertedRecording() async throws {
+        let audio = try speech("Können wir das Gespräch auf Mittwoch verschieben?", voice: "Anna")
+        let heard = try await OpenAITranscriber().transcribe(audio, languages: [.german], words: [], apiKey: nil) {
+            try await Transcriber.transcribe($0, language: .german)
+        }
+        print("DE fallback:", heard.text)
+        #expect(heard.problem == .noKey && !heard.byOpenAI)
+        for word in ["gespräch", "mittwoch", "verschieben"] { #expect(heard.text.lowercased().contains(word)) }
+    }
+
     @Test func offersFrenchAmongOthers() async {
         let languages = await Transcriber.supportedLanguages()
         #expect(languages.contains(Language(rawValue: "fr-FR")))
@@ -70,6 +81,10 @@ struct TranscriberTests {
     }
 
     private func transcribe(_ text: String, voice: String, language: Language) async throws -> String {
+        try await Transcriber.transcribe(speech(text, voice: voice), language: language)
+    }
+
+    private func speech(_ text: String, voice: String) throws -> AsyncStream<AVReadOnlyAudioPCMBuffer> {
         let url = FileManager.default.temporaryDirectory.appending(path: "murmur-\(UUID().uuidString).aiff")
         defer { try? FileManager.default.removeItem(at: url) }
         let say = Process()
@@ -85,6 +100,6 @@ struct TranscriberTests {
             continuation.yield(try file.read(frameCount: 2048))
         }
         continuation.finish()
-        return try await Transcriber.transcribe(audio, language: language)
+        return audio
     }
 }
