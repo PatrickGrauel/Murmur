@@ -1,113 +1,92 @@
-# Murmur
+![Murmur: talk instead of typing. You say a rambling sentence with ums and a correction, and Murmur writes a clean one.](docs/banner.png)
 
-A macOS menu bar dictation app. Hold fn, speak, release: the text is pasted into the app you're in.
+**Murmur turns your voice into text in any Mac app.** Hold the **fn** key, say what you want to write, and let go. The text appears where your cursor is: in an email, a chat, a document or a search box.
 
-- Transcribed on the Mac with Apple's Speech framework, in up to five languages of your choice
-- Optional cleanup by Claude Haiku 5.5 or Sonnet 5.6: filler words, punctuation, spoken self-corrections
-- A writing style for each kind of app, and shortcuts that rewrite selected text
-- Screen capture: copy the text in any part of the screen, or a picture of it
-- Word counts, token use and cost, with an optional monthly spending cap
-- If Claude can't be reached for any reason, the raw transcript is pasted instead
+It's free and lives quietly in your menu bar.
+
+[Install](#install) · [How to use it](#how-to-use-it) · [Privacy](#your-privacy) · [Questions](#questions)
+
+## What it does for you
+
+- 🎙️ **Write by talking.** It works in the apps you already use, in up to five languages of your choice.
+- ✨ **Say it messily, get it clean.** With the optional AI cleanup, the ums disappear, the punctuation is right, and "Thursday, no wait, Friday" becomes "Friday".
+- 💬 **Sound right everywhere.** Relaxed in messages, polished in email. You choose the style for each kind of app.
+- 🪄 **Improve what's already written.** Select some text and press a shortcut to make it clearer or fix the grammar.
+- 📷 **Copy text you can't select.** Drag over a video, a scan or an error message, and its text is ready to paste.
+- 📖 **Get names right.** Teach Murmur the names and words it should know.
 
 ## Install
 
-Needs a Mac with Apple silicon and macOS 27. Paste this into Terminal:
+You need a Mac with Apple silicon (M1 or later) and **macOS 27**.
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/PatrickGrauel/Murmur/main/install.sh | bash
-```
+1. Open **Terminal**: press ⌘ Space, type "Terminal" and press Return.
+2. Paste this line and press Return:
 
-Then follow [Set up](#set-up). Run the same command again to update.
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/PatrickGrauel/Murmur/main/install.sh | bash
+   ```
 
-The app is signed with a development certificate and isn't notarized by Apple. The command works around that by downloading outside the browser. If you download the zip from the Releases page in a browser instead, macOS will block it until you allow it under System Settings > Privacy & Security.
+3. Murmur opens and its M-shaped icon appears in the menu bar. Allow the two permissions it asks for: **Microphone**, to hear you, and **Accessibility**, to type into your apps.
+4. In **System Settings > Keyboard**, set **Press 🌐 key to** to **Do Nothing**, so the fn key is free for Murmur.
 
-## Build it yourself
+Now click into any text field, hold **fn** and say something.
 
-```bash
-./build.sh            # builds build/Murmur.app
-./build.sh --install  # also copies it to /Applications, quitting a running copy first
-swift test            # speech tests use the `say` command and need the voices Samantha, Anna and Thomas
-```
+To update later, run the same line again.
 
-Needs macOS 27, Xcode 27 and an Apple Development certificate in the keychain. The certificate keeps macOS permissions valid across rebuilds. If you have several, set `MURMUR_SIGN_IDENTITY` to the one to use.
+### Optional: turn on AI cleanup
 
-One test sends a made-up key to api.anthropic.com to check that a rejected key falls back to the raw transcript.
+Dictation works without this. Cleanup and rewriting use Claude, an AI made by Anthropic, and need your own key:
 
-## Set up
+1. Create a key at [platform.claude.com](https://platform.claude.com/keys/api-keys).
+2. Click Murmur's menu bar icon, choose **Add Key…** and paste it.
 
-1. Open Murmur from /Applications. Its M-shaped icon appears in the menu bar, and the panel opens if a permission is missing.
-2. Allow the two permissions it asks for, under System Settings > Privacy & Security:
-   - **Microphone**, to hear you
-   - **Accessibility**, to notice fn and the capture shortcuts in other apps and to paste into them
-3. In System Settings > Keyboard, set **Press 🌐 key to** to **Do Nothing**. Otherwise fn also does what's chosen there, such as opening the emoji picker.
-4. For polishing, create an API key at [platform.claude.com/keys/api-keys](https://platform.claude.com/keys/api-keys), scoped to one workspace. Then click the menu bar icon and choose **Add Key…**. API use is billed to your Claude Console account.
+Anthropic bills you for what you use. With the standard model, a typical dictation costs well under a cent. Murmur shows what you've spent, and you can set a monthly limit.
 
-The first time you use a language, macOS may need to download its speech model. The panel shows when that's happening.
+## How to use it
 
-## Use
-
-| | |
+| To do this | Press |
 |---|---|
-| Dictate | Hold fn, speak, release |
-| Dictate hands-free | Tap fn twice, speak, press fn again |
-| Cancel | Press any other key while holding, or Escape when hands-free |
-| Rewrite selected text | Option+1 Polish, Option+2 Prompt Engineer, Option+3 Grammar Ninja |
-| Copy text from the screen | Left Cmd+D, then drag over an area |
-| Copy a picture of the screen | Left Cmd+S, then drag over an area |
-| See what Claude changed last | Option+O |
-| Change language or model, turn polish on or off | Menu bar icon |
-| Add languages and dictionary words, set styles, edit transforms, see usage, change the theme | Menu bar icon, then the matching row or **+** |
-| Get the last text again | Menu bar icon, then **Copy** under Last dictation |
+| **Dictate** | Hold **fn**, speak, let go |
+| **Dictate hands-free** | Tap **fn** twice, speak, press **fn** again |
+| **Improve selected text** | **⌥ 1** clearer, **⌥ 2** turn into an AI prompt, **⌥ 3** fix grammar |
+| **Copy text from the screen** | Left **⌘ D**, then drag over it |
+| **Copy a picture of the screen** | Left **⌘ S**, then drag over it |
 
-While you speak, a pill at the bottom of the screen moves with your voice and shows the language it's listening for. It sways while the text is being prepared, then settles into the Murmur logo when the text is in. If something went wrong, the pill says what.
+> [!TIP]
+> Murmur uses only the **left** ⌘ key for D and S. To save a file, use the **right** ⌘ key with S, or choose another shortcut in Murmur's settings.
 
-If Claude can't be used because of your account or key (no credit, a spend limit, an invalid or expired key), the panel also shows what to do, until Claude works again or you change the key.
+The first screen capture asks for one more permission, **Screen Recording**.
 
-**Theme** under Settings changes the panel, the settings window and the recording pill: light, black, glass, or auto to follow your Mac.
+The [guide](docs/GUIDE.md) covers everything else, including styles, your dictionary and your own shortcuts.
 
-To hide the pill, turn off **Show recording pill** under Settings. The menu bar icon still shows when you're recording, and problems still appear in the pill.
+## Your privacy
 
-The menu bar icon is an M when idle, a gold wave that follows your voice while recording, and a row of dots while working.
+- **Your voice never leaves your Mac.** Speech is turned into text on the Mac itself.
+- **Text is sent only for AI features.** With cleanup, or a rewrite applied to every dictation, the text and your dictionary go to Anthropic. With both off, dictations stay on your Mac. Text you select is sent only when you press a rewrite shortcut.
+- **Screen captures are never sent anywhere.**
+- **What you say isn't saved.** Murmur keeps your settings, your dictionary and daily counts, such as the number of words.
 
-A single tap shorter than 0.3 seconds is ignored, and a recording stops by itself after 10 minutes. The text goes to the app that was in front when you started. If that app has closed, the text stays on the clipboard.
+[All the details](docs/GUIDE.md#privacy)
 
-If another dictation app uses fn or the same Option shortcuts, quit it or change its hotkeys.
+## Questions
 
-### Styles
+**Does it cost anything?**
+Murmur is free. Only the optional AI features cost money, and you pay Anthropic for them directly.
 
-Murmur picks a style by the app in front: personal messages, work messages, email or everything else. For websites it reads the browser window's title. You can assign more apps to a group. Styles are part of polishing, so they need it turned on.
+**Does it work offline?**
+Dictation does, once macOS has downloaded the speech model for your language. AI cleanup needs the internet. Without it, your words are still typed, just not cleaned up.
 
-### Dictionary
+**Why do I have to use Terminal?**
+Murmur isn't registered with Apple's notarization service, so macOS blocks it when it's downloaded in a browser. The install command avoids that and checks that the app really comes from the author. You can [read the script](install.sh) first.
 
-For names and words that come out wrong. Each has its correct spelling and, optionally, what it's often heard as. Those mishearings are replaced on the Mac every time, even without Claude. Claude also gets the list with each dictation, so it can fix ones you didn't list where the sentence makes the word clear.
+**Nothing happens when I hold fn.**
+Click the menu bar icon: it shows if a permission is missing. Also check step 4 above, and quit other dictation apps that use fn.
 
-Murmur also suggests words. If you fix a name by typing within a minute of dictating it, a question appears at the bottom of the screen: **Add** or **No**. Nothing is saved without your answer, and an unanswered question waits in the menu bar panel. A word added this way is a hint for Claude, not a fixed replacement. This works in apps that let other apps read their text fields; in others nothing happens. Turn it off with **Suggest words I correct** on the Dictionary page.
+**Is there a version for iPhone, Windows or Intel Macs?**
+No, only for Macs with Apple silicon.
 
-### Transforms
+Found a problem or have an idea? [Open an issue](https://github.com/PatrickGrauel/Murmur/issues).
 
-While transforms are on, Option+O and the Option+digit keys in use don't type their usual characters. On a German keyboard, Option+2 is “. Change or remove a shortcut by clicking its transform. "Apply after every dictation" runs one transform in place of polishing and styles.
+---
 
-### Screen capture
-
-After pressing the shortcut, drag over an area, or press Space to pick a whole window. Escape cancels. The result replaces what's on the clipboard; if no text is found, the clipboard stays as it was.
-
-The first capture asks for the **Screen Recording** permission, under System Settings > Privacy & Security. macOS may want to reopen Murmur afterwards.
-
-The left Cmd key matters: Murmur keeps left Cmd+D and left Cmd+S from other apps, so **use the right Cmd key to save** with Cmd+S. To change a shortcut, click it under Settings and press the new keys. The left and right modifier keys count as different there too. The button next to it turns the shortcut off.
-
-### Usage and cost
-
-Costs are calculated from the tokens Claude reports and the list prices in `Sources/MurmurCore/Usage.swift`; update them there if prices change. The spending cap is per calendar month and checked before each request, so the request that crosses it still completes. After that, dictations are pasted unpolished.
-
-## Logo
-
-The app icon is `Resources/AppIcon.icon`, which opens in Icon Composer. The same shape is drawn in code for the menu bar, panel and pill: see `Mark` in `Sources/Murmur/Brand.swift`.
-
-## Privacy
-
-- Audio never leaves the Mac. Transcripts go to Anthropic's API only if polish or "Apply after every dictation" is on, and selected text only when you use a transform. Your dictionary goes along with each transcript.
-- Screen captures are read on the Mac and never sent. macOS hands each one over as a temporary file, which Murmur deletes right after reading it.
-- Audio, transcripts and changes are kept in memory only, never written to disk or logged. Usage is saved as daily counts without any text.
-- If **Suggest words I correct** is on, Murmur reads the text field you dictated into for up to a minute after pasting. The text is compared on the Mac, kept in memory only and never sent. Password fields are skipped.
-- Browser window titles are used on the Mac to pick a style and aren't stored or sent.
-- The API key is stored in the login keychain.
+For developers: [how to build Murmur](docs/BUILDING.md).
