@@ -73,8 +73,8 @@ private struct SpeechCard: View {
             }
             DataFlow(settings: settings).padding(.vertical, 6)
             VStack(alignment: .leading, spacing: 5) {
-                Text("**Apple (recommended):** enough for most dictation. Free, works offline, and your voice stays on this Mac.")
-                Text("**OpenAI:** overkill in most cases. Only worth it if what you say is complex, such as many technical terms or names, or mixed languages. Uses the transcription model gpt-transcribe, which costs \(price) per hour of speech, usually far more than cleaning up the text. Your recordings, your languages and your dictionary words are sent to OpenAI. If it can't be reached, Apple's is used.")
+                Text("**Apple:** perfectly fine for everyday language. Free, works offline, and your voice stays on this Mac.")
+                Text("**OpenAI:** highly recommended for anything more complex, especially jargon, technical terms or mixed languages, where it clearly outperformed Apple in our test. Uses the transcription model gpt-transcribe, which costs \(price) per hour of speech, usually far more than cleaning up the text. Your recordings, your languages and your dictionary words are sent to OpenAI. If it can't be reached, Apple's is used.")
             }
             .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if settings.speech == .openAI { KeyRow(provider: .openAI, changed: changed) }

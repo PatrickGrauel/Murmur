@@ -41,7 +41,7 @@ Dictation works without this, and you can skip it during setup. Cleanup and rewr
 
 Anthropic bills you for what you use. With the standard model, a typical dictation costs well under a cent. Murmur shows what you've spent, and you can set a monthly limit.
 
-If you'd rather use OpenAI, choose **GPT Luna** as the model and add a key from [platform.openai.com](https://platform.openai.com/api-keys). With the same key, you can also switch **Speech recognition** to OpenAI under Settings. That costs about $0.27 per hour of speech, usually far more than the cleanup, and sends your recordings to OpenAI. For most dictation it's overkill; consider it only if what you say is complex, such as many technical terms or mixed languages.
+If you'd rather use OpenAI, choose **GPT Luna** as the model and add a key from [platform.openai.com](https://platform.openai.com/api-keys). With the same key, you can also switch **Speech recognition** to OpenAI under Settings. That costs about $0.27 per hour of speech, usually far more than the cleanup, and sends your recordings to OpenAI. Apple's is perfectly fine for everyday language. For anything more complex, especially jargon, technical terms or mixed languages, OpenAI's is highly recommended: it clearly outperformed Apple's in our test.
 
 ## How to use it
 

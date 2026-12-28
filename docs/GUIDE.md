@@ -37,9 +37,9 @@ The first launch opens a setup window: microphone, Accessibility, the fn key, yo
 
 ## Speech recognition
 
-Apple's speech recognition is the default. It's free, works offline, runs on the Mac and is enough for most dictation.
+Apple's speech recognition is the default. It's free, works offline, runs on the Mac and is perfectly fine for everyday language.
 
-OpenAI's is overkill in most cases. It's only recommended if what you say is complex, such as many technical terms or names, or mixed languages.
+OpenAI's is highly recommended for anything more complex, especially jargon, technical terms or several languages in one dictation. In our test with aviation terms in mixed German and English, it clearly outperformed Apple's.
 
 Under Settings you can switch to OpenAI's `gpt-transcribe` with your own OpenAI key. It costs $0.0045 per minute of speech, about $0.27 per hour. It gets your languages and up to 100 dictionary words as hints. The recording is sent when you stop speaking. If OpenAI can't be used, or the spending cap is reached, Apple's recognition takes over. Silent recordings aren't sent.
 
