@@ -6,6 +6,7 @@ struct APIProblemCard: View {
     let remedy: PolishError.Remedy
     /// What happens in the meantime.
     let meanwhile: String
+    let openKeys: () -> Void
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 9) {
@@ -15,10 +16,13 @@ struct APIProblemCard: View {
                 Text("\(remedy.advice) \(meanwhile)")
                     .font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                Link(remedy.button, destination: remedy.url)
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .padding(.top, 4)
+                HStack {
+                    if remedy.isAboutKey { Button("API Keys…", action: openKeys) }
+                    Link(remedy.button, destination: remedy.url)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .padding(.top, 4)
             }
             Spacer(minLength: 0)
         }

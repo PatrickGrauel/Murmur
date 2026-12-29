@@ -43,6 +43,8 @@ public enum PolishError: Error, Equatable, Sendable {
     /// What to do about a problem that won't go away by itself.
     public struct Remedy: Equatable, Sendable {
         public let title: String, advice: String, button: String, url: URL
+        /// Whether another key can solve it.
+        public var isAboutKey = false
     }
 
     /// Set for account and key problems. Everything else may well work next time.
@@ -59,14 +61,14 @@ public enum PolishError: Error, Equatable, Sendable {
             Remedy(title: "\(name) API spend limit reached", advice: "Raise the limit in the \(console), or wait until it resets.",
                    button: "Open Limits", url: provider.limitsPage)
         case .keyRejected:
-            Remedy(title: "\(name) API key is invalid or expired", advice: "Use Change… next to the key to paste it again or add a new one.",
-                   button: "Open API Keys", url: provider.keysPage)
+            Remedy(title: "\(name) API key is invalid or expired", advice: "Paste it again or add a new one under API Keys.",
+                   button: "Open \(console)", url: provider.keysPage, isAboutKey: true)
         case .keyNeedsWorkspace:
-            Remedy(title: "API key isn't tied to a workspace", advice: "Create one scoped to a single workspace, then add it with Change… next to the key.",
-                   button: "Open API Keys", url: provider.keysPage)
+            Remedy(title: "API key isn't tied to a workspace", advice: "Create one scoped to a single workspace, then add it under API Keys.",
+                   button: "Open \(console)", url: provider.keysPage, isAboutKey: true)
         case .notPermitted:
             Remedy(title: "API key isn't allowed to use \(provider.service)", advice: "Check the key and its permissions in the \(console).",
-                   button: "Open API Keys", url: provider.keysPage)
+                   button: "Open \(console)", url: provider.keysPage, isAboutKey: true)
         default: nil
         }
     }

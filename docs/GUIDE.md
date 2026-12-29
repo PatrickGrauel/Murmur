@@ -15,6 +15,7 @@ Everything Murmur does, in detail. New here? Start with the [README](../README.m
 | See what the AI changed last | Option+O |
 | Change language or model, turn polish on or off | Menu bar icon |
 | Add languages and dictionary words, set styles, edit transforms, see usage, change the theme | Menu bar icon, then the matching row or **+** |
+| Add, replace or remove API keys | Menu bar icon, then any row, then **API Keys** |
 | Get the last text again | Menu bar icon, then **Copy** under Last dictation |
 
 While you speak, a pill at the bottom of the screen moves with your voice and shows the language it's listening for. It sways while the text is being prepared, then settles into the Murmur logo when the text is in. If something went wrong, the pill says what.
@@ -69,7 +70,7 @@ The left Cmd key matters: Murmur keeps left Cmd+D and left Cmd+S from other apps
 
 The Usage page keeps two jobs apart. **Speech to text** turns your voice into words: Apple's is free, and `gpt-transcribe` is billed by the length of your recordings, counted in seconds. **Cleanup and rewriting** improves the text afterwards and is billed by tokens. The table shows both for today, this week, this month or in total.
 
-The bars show transcribed words, cleaned-up words or cost over time, with a color for each model. Costs from before Murmur tracked models still count towards the spending cap, but aren't in the table.
+The chart shows the cost as bars, with a color for each model (left axis), and the words you dictated as a line (right axis). Costs from before Murmur tracked models still count towards the spending cap, but aren't in the table.
 
 **Reset…** sets all statistics back to zero. The spending cap uses the same counts, so it starts from zero too.
 
@@ -84,4 +85,4 @@ Costs are calculated from list prices, using the tokens Anthropic and OpenAI rep
 - If **Suggest words I correct** is on, Murmur reads the text field you dictated into for up to a minute after pasting. The text is compared on the Mac, kept in memory only and never sent. Password fields are skipped.
 - Browser window titles are used on the Mac to pick a style and aren't stored or sent.
 - GPT Luna is asked not to store its responses. Each provider's own data policy applies to what it receives.
-- The API keys are stored in the login keychain.
+- The API keys are stored in the login keychain. Add, replace or remove them under **API Keys**.

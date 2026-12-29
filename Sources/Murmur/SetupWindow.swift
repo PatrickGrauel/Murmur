@@ -200,7 +200,7 @@ private struct SetupView: View {
                 PolishSection(settings: settings, changed: dictation.forgetProblems)
                     .padding(16)
                     .modifier(Card())
-                Text("You need your own API key, and \(settings.model.provider.name) bills you for what you use. A typical dictation costs well under a cent. You can add a key later from the menu bar.")
+                Text("You need your own API key, and \(settings.model.provider.name) bills you for what you use. A typical dictation costs well under a cent. You can add or change keys later under API Keys.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }

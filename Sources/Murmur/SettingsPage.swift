@@ -4,6 +4,7 @@ import SwiftUI
 struct SettingsPage: View {
     @Bindable var settings: Settings
     let forgetProblems: () -> Void
+    let openKeys: () -> Void
     let openSetup: () -> Void
 
     var body: some View {
@@ -32,7 +33,7 @@ struct SettingsPage: View {
             .padding(16)
             .modifier(Card())
 
-            SpeechCard(settings: settings, changed: forgetProblems)
+            SpeechCard(settings: settings, changed: forgetProblems, openKeys: openKeys)
 
             CaptureCard(settings: settings)
 
@@ -55,6 +56,7 @@ struct SettingsPage: View {
 private struct SpeechCard: View {
     @Bindable var settings: Settings
     let changed: () -> Void
+    let openKeys: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -77,7 +79,7 @@ private struct SpeechCard: View {
                 Text("**OpenAI:** highly recommended for anything more complex, especially jargon, technical terms or mixed languages, where it clearly outperformed Apple in our test. Uses the transcription model gpt-transcribe, which costs \(price) per hour of speech, usually far more than cleaning up the text. Your recordings, your languages and your dictionary words are sent to OpenAI. If it can't be reached, Apple's is used.")
             }
             .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            if settings.speech == .openAI { KeyRow(provider: .openAI, changed: changed) }
+            if settings.speech == .openAI { KeyStatus(provider: .openAI, openKeys: openKeys) }
         }
         .padding(16)
         .modifier(Card())

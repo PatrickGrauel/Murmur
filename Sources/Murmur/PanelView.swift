@@ -17,11 +17,11 @@ struct PanelView: View {
             Hero(dictation: dictation, ready: microphone && accessibility)
             VStack(alignment: .leading, spacing: 14) {
                 if let problem = dictation.apiProblem {
-                    APIProblemCard(remedy: problem, meanwhile: "Until then, your words are pasted without cleanup.")
+                    APIProblemCard(remedy: problem, meanwhile: "Until then, your words are pasted without cleanup.") { openWindow(.keys) }
                 }
                 // One account problem can stop both services, so it's shown once.
                 if let problem = dictation.speechProblem, problem != dictation.apiProblem {
-                    APIProblemCard(remedy: problem, meanwhile: "Until then, Apple's speech recognition is used. The key is under Settings.")
+                    APIProblemCard(remedy: problem, meanwhile: "Until then, Apple's speech recognition is used.") { openWindow(.keys) }
                 }
                 if let fix = dictation.suggestions.first { SuggestionCard(fix: fix) { dictation.answer(fix, add: $0) } }
                 if let notice = dictation.notice {
@@ -46,7 +46,7 @@ struct PanelView: View {
                 }
                 language
                 Divider()
-                PolishSection(settings: settings, changed: dictation.forgetProblems)
+                PolishSection(settings: settings, changed: dictation.forgetProblems) { openWindow(.keys) }
                 Divider()
                 VStack(spacing: 2) {
                     PageButton(page: .style, detail: "A tone for each kind of app", open: openWindow)
@@ -235,6 +235,8 @@ struct PolishSection: View {
     @Bindable var settings: Settings
     /// Called when another key or service is used from now on.
     let changed: () -> Void
+    /// Leads to the API Keys page. Without it, the key is edited right here, as in the setup.
+    var openKeys: (() -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -252,92 +254,17 @@ struct PolishSection: View {
 
             if settings.polish {
                 ModelPicker(settings: settings)
-                KeyRow(provider: settings.model.provider, changed: changed).id(settings.model.provider)
+                Group {
+                    if let openKeys {
+                        KeyStatus(provider: settings.model.provider, openKeys: openKeys)
+                    } else {
+                        KeyEditor(provider: settings.model.provider, changed: changed)
+                    }
+                }
+                .id(settings.model.provider)
             }
         }
         .onChange(of: settings.model.provider, changed)
-    }
-}
-
-/// Shows whether there's a key for a provider, and lets the user add, change or remove it.
-struct KeyRow: View {
-    let provider: Provider
-    let changed: () -> Void
-    @State private var hasKey = false
-    @State private var isEditing = false
-    @State private var key = ""
-    @State private var problem: String?
-    @FocusState private var isFocused: Bool
-
-    var body: some View {
-        Group { if isEditing { editor } else { status } }
-            // The same key can be changed in the panel, the settings and the setup.
-            .task {
-                while !Task.isCancelled {
-                    hasKey = Keychain.hasKey(for: provider)
-                    try? await Task.sleep(for: .seconds(1))
-                }
-            }
-    }
-
-    private var status: some View {
-        HStack {
-            Label(hasKey ? "\(provider.name) API key in your Keychain" : "Needs an \(provider.name) API key",
-                  systemImage: hasKey ? "key.fill" : "key.slash")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Spacer()
-            Button(hasKey ? "Change…" : "Add Key…") {
-                isEditing = true
-                isFocused = true
-            }
-            .controlSize(.small)
-        }
-    }
-
-    private var editor: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SecureField("Paste your \(provider.name) key (\(provider.keyHint))", text: $key)
-                .textFieldStyle(.roundedBorder)
-                .focused($isFocused)
-                .onSubmit(save)
-            if let problem { Text(problem).font(.caption).foregroundStyle(.red) }
-            HStack {
-                Link("Get a key", destination: provider.keysPage)
-                    .font(.caption)
-                Spacer()
-                if hasKey { Button("Remove", role: .destructive) { store("") } }
-                Button("Cancel", action: close)
-                Button("Save", action: save)
-                    .buttonStyle(.borderedProminent)
-                    .tint(.selection)
-                    .disabled(trimmed.isEmpty)
-            }
-            .controlSize(.small)
-        }
-    }
-
-    private var trimmed: String { key.trimmingCharacters(in: .whitespacesAndNewlines) }
-
-    private func save() {
-        if !trimmed.isEmpty { store(trimmed) }
-    }
-
-    private func store(_ value: String) {
-        do {
-            try Keychain.save(value, for: provider)
-            hasKey = !value.isEmpty
-            changed()
-            close()
-        } catch {
-            problem = "Couldn't update the Keychain: \(error.localizedDescription)"
-        }
-    }
-
-    private func close() {
-        key = ""
-        problem = nil
-        isEditing = false
     }
 }
 

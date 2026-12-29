@@ -69,7 +69,7 @@ struct UsagePage: View {
                     }
             }
             WordTiles(usage: settings.usage)
-            ModelChart(usage: settings.usage)
+            CostChart(usage: settings.usage)
             CostCard(usage: settings.usage)
             CapCard(settings: settings)
             ModelPicker(settings: settings).padding(16).modifier(Card())
@@ -211,30 +211,17 @@ private struct WordTiles: View {
     }
 }
 
-/// Words or cost over time, stacked by model. Speech and cleanup handle the same words, so they're never added up.
-private struct ModelChart: View {
+/// Cost over time as bars stacked by model, with the dictated words as a line on its own axis.
+private struct CostChart: View {
     let usage: UsageLog
-    @State private var measure = Measure.transcribed
     @State private var period = UsageLog.Period.day
     @State private var selection: String?
-
-    private enum Measure {
-        case transcribed, cleaned, cost
-
-        var caption: String {
-            switch self {
-            case .transcribed: "Every word you dictated, colored by what turned your speech into text."
-            case .cleaned: "Words that were cleaned up afterwards, colored by the model that did it."
-            case .cost: "What each model cost. Apple's speech recognition is free."
-            }
-        }
-    }
 
     /// A model's part of a column.
     private struct Part: Identifiable { let id: String, name: String, start: Double, end: Double }
 
     private struct Column: Identifiable {
-        let id: String, title: String, parts: [Part]
+        let id: String, title: String, parts: [Part], words: Int
         var total: Double { parts.last?.end ?? 0 }
     }
 
@@ -242,11 +229,7 @@ private struct ModelChart: View {
         let columns = columns
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Picker("Show", selection: $measure) {
-                    Text("Transcribed").tag(Measure.transcribed)
-                    Text("Cleaned up").tag(Measure.cleaned)
-                    Text("Cost").tag(Measure.cost)
-                }
+                Text("Cost and words over time").font(.headline)
                 Spacer()
                 Picker("Group by", selection: $period) {
                     Text("Days").tag(UsageLog.Period.day)
@@ -259,7 +242,8 @@ private struct ModelChart: View {
             .fixedSize(horizontal: false, vertical: true)
             legend(columns)
             chart(columns)
-            Text(measure.caption).font(.caption).foregroundStyle(.secondary)
+            Text("Bars show what each model cost, the line how many words you dictated. Apple's speech recognition is free.")
+                .font(.caption).foregroundStyle(.secondary)
         }
         .padding(16)
         .modifier(Card())
@@ -270,34 +254,60 @@ private struct ModelChart: View {
         let used = Set(columns.flatMap(\.parts).map(\.id))
         return HStack(spacing: 16) {
             ForEach(UsageLog.modelIDs.filter(used.contains), id: \.self) { ModelLabel(name: UsageLog.modelName($0), id: $0) }
-            if used.isEmpty { Text("Nothing yet").foregroundStyle(.secondary) }
+            HStack(spacing: 6) {
+                Capsule().fill(.primary).frame(width: 14, height: 2)
+                Text("Words (right axis)").lineLimit(1).fixedSize()
+            }
+            .accessibilityElement(children: .combine)
         }
         .font(.caption)
     }
 
     private func chart(_ columns: [Column]) -> some View {
-        Chart(columns) { column in
-            ForEach(column.parts) { part in
-                BarMark(x: .value("Period", column.id), yStart: .value("From", part.start), yEnd: .value("To", part.end), width: .ratio(0.6))
-                    .clipShape(Segment(isTop: part.id == column.parts.last?.id, isBottom: part.start == 0))
-                    .foregroundStyle(Color.model(part.id).opacity(selection == nil || selection == column.id ? 1 : 0.45))
-                    .accessibilityLabel("\(column.title), \(part.name)")
-                    .accessibilityValue(format(part.end - part.start))
+        let costStep = Self.step(for: columns.map(\.total).max() ?? 0, atLeast: 0.0005)
+        let wordStep = Self.step(for: Double(columns.map(\.words).max() ?? 0), atLeast: 5)
+        // A chart has only one scale, so words are drawn at the height of the cost they line up with.
+        let costPerWord = costStep / wordStep
+        return Chart {
+            ForEach(columns) { column in
+                ForEach(column.parts) { part in
+                    BarMark(x: .value("Period", column.id), yStart: .value("From", part.start), yEnd: .value("To", part.end), width: .ratio(0.6))
+                        .clipShape(Segment(isTop: part.id == column.parts.last?.id, isBottom: part.start == 0))
+                        .foregroundStyle(Color.model(part.id).opacity(selection == nil || selection == column.id ? 1 : 0.45))
+                        .accessibilityLabel("\(column.title), \(part.name)")
+                        .accessibilityValue((part.end - part.start).dollars)
+                }
+                if selection == column.id {
+                    RuleMark(x: .value("Period", column.id))
+                        .foregroundStyle(.clear)
+                        .annotation(position: .top, overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) { details(column) }
+                }
             }
-            if selection == column.id {
-                RuleMark(x: .value("Period", column.id))
-                    .foregroundStyle(.clear)
-                    .annotation(position: .top, overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) { details(column) }
+            ForEach(columns) { column in
+                LineMark(x: .value("Period", column.id), y: .value("Words", Double(column.words) * costPerWord))
+                    .foregroundStyle(Color.primary)
+                    .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                    .accessibilityHidden(true)
+                PointMark(x: .value("Period", column.id), y: .value("Words", Double(column.words) * costPerWord))
+                    .foregroundStyle(Color.primary)
+                    .symbolSize(selection == column.id ? 60 : 22)
+                    .accessibilityLabel("\(column.title), words")
+                    .accessibilityValue(column.words.formatted())
             }
         }
         // Keeps columns without any use on the axis.
         .chartXScale(domain: columns.map(\.id))
         .chartXSelection(value: $selection)
-        .chartYScale(domain: 0...max(measure == .cost ? 0.001 : 10, (columns.map(\.total).max() ?? 0) * 1.1))
+        .chartYScale(domain: 0...costStep * Double(Self.steps) * 1.04)
         .chartYAxis {
-            AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { value in
+            // Both axes have the same number of steps, so they share the grid lines.
+            let marks = (0...Self.steps).map { Double($0) * costStep }
+            AxisMarks(position: .leading, values: marks) { value in
                 AxisGridLine().foregroundStyle(.primary.opacity(0.08))
-                AxisValueLabel { if let number = value.as(Double.self) { Text(measure == .cost ? number.dollars : number.formatted()) } }
+                AxisValueLabel { Text(marks[value.index].dollars) }
+            }
+            AxisMarks(position: .trailing, values: marks) { value in
+                AxisValueLabel { Text(Int(Double(value.index) * wordStep).formatted()) }
             }
         }
         .chartXAxis {
@@ -309,18 +319,29 @@ private struct ModelChart: View {
         .frame(height: 170)
     }
 
+    private static let steps = 4
+
+    /// The smallest round step (1, 2, 2.5 or 5 times a power of ten) with which the axis reaches `top`.
+    private static func step(for top: Double, atLeast minimum: Double) -> Double {
+        let raw = max(top / Double(steps), minimum)
+        let power = pow(10, floor(log10(raw)))
+        // Tolerates rounding, so an exact 5 doesn't become 10.
+        return ([1, 2, 2.5, 5].first { $0 * power >= raw * 0.999_999 } ?? 10) * power
+    }
+
     private func details(_ column: Column) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(column.title).font(.caption).foregroundStyle(.secondary)
-            Text(format(column.total)).font(.callout.weight(.semibold))
+            Text(column.total.dollars).font(.callout.weight(.semibold))
             ForEach(column.parts.reversed()) { part in
                 HStack(spacing: 12) {
                     ModelLabel(name: part.name, id: part.id)
                     Spacer(minLength: 0)
-                    Text(format(part.end - part.start)).monospacedDigit()
+                    Text((part.end - part.start).dollars).monospacedDigit()
                 }
                 .font(.caption)
             }
+            Text("\(column.words.formatted()) \(column.words == 1 ? "word" : "words")").font(.caption)
         }
         .fixedSize()
         .padding(.horizontal, 10)
@@ -328,12 +349,8 @@ private struct ModelChart: View {
         .background(.regularMaterial, in: .rect(cornerRadius: 8))
     }
 
-    private func format(_ value: Double) -> String {
-        measure == .cost ? value.dollars : "\(Int(value.rounded()).formatted()) words"
-    }
-
     private var columns: [Column] {
-        usage.history(period, count: period == .day ? 14 : 12).map { start, _ in
+        usage.history(period, count: period == .day ? 14 : 12).map { start, totals in
             let style = Date.FormatStyle.dateTime
             let label = period == .month ? start.formatted(style.month(.abbreviated)) : start.formatted(style.day().month(.abbreviated))
             let title = switch period {
@@ -341,19 +358,14 @@ private struct ModelChart: View {
             case .week: "Week of \(label)"
             case .month: start.formatted(style.month(.wide).year())
             }
-            var values: [String: Double] = [:]
-            switch measure {
-            case .transcribed: for use in usage.speech(period, containing: start) { values[use.id] = Double(use.totals.words) }
-            case .cleaned: for use in usage.models(period, containing: start) where !use.isSpeech { values[use.id] = Double(use.totals.words) }
-            case .cost: for use in usage.models(period, containing: start) { values[use.id] = use.totals.cost }
-            }
+            let costs = Dictionary(uniqueKeysWithValues: usage.models(period, containing: start).map { ($0.id, $0.totals.cost) })
             var parts: [Part] = [], top = 0.0
             for id in UsageLog.modelIDs {
-                guard let value = values[id], value > 0 else { continue }
+                guard let value = costs[id], value > 0 else { continue }
                 parts.append(Part(id: id, name: UsageLog.modelName(id), start: top, end: top + value))
                 top += value
             }
-            return Column(id: label, title: title, parts: parts)
+            return Column(id: label, title: title, parts: parts, words: totals.words)
         }
     }
 }

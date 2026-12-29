@@ -46,7 +46,7 @@ final class MainWindow {
 
 struct MainView: View {
     enum Page: CaseIterable {
-        case style, dictionary, transforms, languages, changes, usage, settings
+        case style, dictionary, transforms, languages, changes, usage, keys, settings
 
         var title: String {
             switch self {
@@ -56,6 +56,7 @@ struct MainView: View {
             case .changes: "Changes"
             case .languages: "Languages"
             case .usage: "Usage"
+            case .keys: "API Keys"
             case .settings: "Settings"
             }
         }
@@ -68,6 +69,7 @@ struct MainView: View {
             case .changes: "arrow.left.arrow.right"
             case .languages: "globe"
             case .usage: "chart.bar"
+            case .keys: "key"
             case .settings: "gearshape"
             }
         }
@@ -90,7 +92,10 @@ struct MainView: View {
                     case .changes: ChangesPage(change: dictation.lastChange)
                     case .languages: LanguagesPage(settings: settings, dictation: dictation)
                     case .usage: UsagePage(settings: settings)
-                    case .settings: SettingsPage(settings: settings, forgetProblems: dictation.forgetProblems, openSetup: openSetup)
+                    case .keys: KeysPage(changed: dictation.forgetProblems)
+                    case .settings:
+                        SettingsPage(settings: settings, forgetProblems: dictation.forgetProblems,
+                                     openKeys: { navigation.page = .keys }, openSetup: openSetup)
                     }
                 }
                 .frame(maxWidth: 760, alignment: .leading)
