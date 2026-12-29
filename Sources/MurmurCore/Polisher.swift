@@ -41,14 +41,12 @@ public struct Polisher: Sendable {
     ) async -> PolishResult {
         await rewrite(transcript, apiKey: apiKey) { apiKey in
             // Longer dictations take longer to write out: 8 s, plus 1 s per 250 characters, at most 30 s.
-            // Sonnet always thinks a little first, so it gets more time and room.
-            let thinks = model == .sonnet
             let text = try await send(
                 "<transcript>\n\(transcript)\n</transcript>",
                 system: Self.instructions + "\n\nStyle, which takes priority over the examples above:\n" + style.instructions
                     + dictionary.instructions,
-                model: model, maxTokens: (thinks ? 4096 : 1024) + transcript.count, thinking: .off,
-                apiKey: apiKey, limit: .seconds(min(30, (thinks ? 15 : 8) + transcript.count / 250)))
+                model: model, maxTokens: 1024 + transcript.count, thinking: .off,
+                apiKey: apiKey, limit: .seconds(min(30, 8 + transcript.count / 250)))
             // Polished text is about as long as what was said. A much longer reply
             // (an answer, say) is not what was dictated.
             guard text.count <= transcript.count * 3 / 2 + 80 else { throw PolishError.unusableReply }
@@ -101,8 +99,8 @@ public struct Polisher: Sendable {
         switch model.provider {
         case .anthropic:
             request.setValue("2026-10-21", forHTTPHeaderField: "anthropic-version")
-            // Off is fastest. Haiku 5.5 allows it at effort "high" or below, Sonnet 5.6 never does.
-            let setting: Body.Thinking? = thinking == .light ? .init(type: "adaptive") : model == .sonnet ? nil : .init(type: "disabled")
+            // Off is fastest. Haiku 5.5 allows it at effort "high" or below.
+            let setting = Body.Thinking(type: thinking == .light ? "adaptive" : "disabled")
             request.httpBody = try JSONEncoder().encode(
                 Body(model: model, system: system, message: message, maxTokens: maxTokens, thinking: setting))
         case .openAI:
@@ -186,12 +184,12 @@ public struct Polisher: Sendable {
 
         let model: TextModel
         let max_tokens: Int
-        let thinking: Thinking?
+        let thinking: Thinking
         let output_config = OutputConfig(effort: "low")
         let system: String
         let messages: [Message]
 
-        init(model: TextModel, system: String, message: String, maxTokens: Int, thinking: Thinking?) {
+        init(model: TextModel, system: String, message: String, maxTokens: Int, thinking: Thinking) {
             self.model = model
             self.system = system
             self.thinking = thinking

@@ -3,13 +3,11 @@ import Foundation
 /// A model that cleans up and rewrites text.
 public enum TextModel: String, CaseIterable, Codable, Sendable {
     case haiku = "claude-haiku-5-5"
-    case sonnet = "claude-sonnet-5-6"
     case luna = "gpt-6-luna"
 
     public var name: String {
         switch self {
         case .haiku: "Haiku"
-        case .sonnet: "Sonnet"
         case .luna: "GPT Luna"
         }
     }
@@ -21,7 +19,6 @@ public enum TextModel: String, CaseIterable, Codable, Sendable {
     func cost(input: Int, output: Int) -> Double {
         let (inputPrice, outputPrice): (Double, Double) = switch self {
         case .haiku: input > 100_000 ? (0.5, 2.5) : (0.1, 0.5)
-        case .sonnet: (2, 10)
         case .luna: (0.1, 0.5)
         }
         return (Double(input) * inputPrice + Double(output) * outputPrice) / 1_000_000
@@ -87,9 +84,18 @@ public struct UsageLog: Codable, Equatable, Sendable {
     }
 
     /// Every model in a fixed order, so each keeps its colour in charts.
-    public static let modelIDs = TextModel.allCases.map(\.rawValue) + [speechModel, appleSpeech]
+    public static let modelIDs = [TextModel.haiku.rawValue, retiredSonnet, TextModel.luna.rawValue, speechModel, appleSpeech]
 
-    public static func modelName(_ id: String) -> String { id == appleSpeech ? "Apple" : TextModel(rawValue: id)?.name ?? id }
+    public static func modelName(_ id: String) -> String {
+        switch id {
+        case appleSpeech: "Apple"
+        case retiredSonnet: "Sonnet"
+        default: TextModel(rawValue: id)?.name ?? id
+        }
+    }
+
+    /// No longer offered, but still in older logs.
+    static let retiredSonnet = "claude-sonnet-5-6"
 
     static let appleSpeech = "apple"
 

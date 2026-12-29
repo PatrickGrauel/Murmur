@@ -46,7 +46,6 @@ struct ModelPicker: View {
     private var detail: String {
         switch settings.model {
         case .haiku: "Fast and cheap"
-        case .sonnet: "Careful, slower, about 20× the price"
         case .luna: "By OpenAI, priced like Haiku"
         }
     }

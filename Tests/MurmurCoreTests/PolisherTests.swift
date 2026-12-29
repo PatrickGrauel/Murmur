@@ -149,22 +149,17 @@ struct PolisherTests {
         #expect(await polisher.transform(raw, with: transform, apiKey: "test-key") == PolishResult(text: raw, error: .unavailable(529)))
     }
 
-    @Test func sonnetRequestLeavesThinkingOnAndUsageIsReported() async throws {
+    @Test func usageIsReportedEvenForUnusableReplies() async throws {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [StubAPI.self]
         let reported = Mutex<[TokenUsage]>([])
         let polisher = Polisher(configuration: configuration, onUsage: { usage in reported.withLock { $0.append(usage) } })
         StubAPI.response = reply("Let's meet Wednesday.")
-        _ = await polisher.polish(raw, model: .sonnet, apiKey: "test-key")
-        let sent = try #require(StubAPI.body)
-        let body = try #require(try JSONSerialization.jsonObject(with: sent) as? [String: Any])
-        #expect(body["model"] as? String == "claude-sonnet-5-6")
-        #expect(body["thinking"] == nil)
+        _ = await polisher.polish(raw, apiKey: "test-key")
         // An unusable reply still costs money.
         StubAPI.response = reply("", stop: "refusal")
         _ = await polisher.polish(raw, apiKey: "test-key")
-        #expect(reported.withLock { $0 } == [TokenUsage(model: .sonnet, input: 900, output: 20),
-                                            TokenUsage(model: .haiku, input: 900, output: 20)])
+        #expect(reported.withLock { $0 } == Array(repeating: TokenUsage(model: .haiku, input: 900, output: 20), count: 2))
     }
 
     /// Talks to the real API with a made-up key.

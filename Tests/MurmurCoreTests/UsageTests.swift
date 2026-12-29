@@ -19,7 +19,6 @@ struct UsageTests {
         }
         #expect(abs(cost(.haiku, 100_000, 100_000) - 0.06) < 1e-9)
         #expect(abs(cost(.haiku, 200_000, 100_000) - 0.35) < 1e-9)
-        #expect(abs(cost(.sonnet, 1_000_000, 1_000_000) - 12) < 1e-9)
         #expect(abs(cost(.luna, 1_000_000, 1_000_000) - 0.6) < 1e-9)
     }
 
@@ -30,7 +29,7 @@ struct UsageTests {
         log.addDictation(words: 20, at: date(2026, 12, 21), calendar: calendar)
         log.addDictation(words: 40, at: date(2026, 12, 20), calendar: calendar)
         log.addDictation(words: 80, at: date(2026, 11, 30), calendar: calendar)
-        log.add(TokenUsage(model: .sonnet, input: 1000, output: 100), at: date(2026, 11, 30), calendar: calendar)
+        log.add(TokenUsage(model: .luna, input: 10_000, output: 4000), at: date(2026, 11, 30), calendar: calendar)
         let now = date(2026, 12, 27)
         #expect(log.totals(.day, containing: now, calendar: calendar).words == 10)
         #expect(log.totals(.week, containing: now, calendar: calendar).words == 30)
@@ -62,6 +61,18 @@ struct UsageTests {
         #expect(today[1].totals.requests == 2 && today[1].totals.inputTokens == 1500 && today[1].totals.outputTokens == 150)
         #expect(log.models(nil, containing: now, calendar: calendar).map(\.name) == ["gpt-transcribe", "Haiku", "GPT Luna"])
         #expect(try JSONDecoder().decode(UsageLog.self, from: JSONEncoder().encode(log)) == log)
+    }
+
+    @Test func retiredModelsStayReadable() throws {
+        let saved = #"{"days":{"2026-12-29":{"words":8,"dictations":1,"inputTokens":3351,"outputTokens":105,"cost":0.007752}},"#
+            + #""models":{"2026-12-29":{"claude-sonnet-5-6":{"requests":2,"inputTokens":3351,"outputTokens":105,"words":8,"seconds":0,"cost":0.007752}}}}"#
+        let log = try JSONDecoder().decode(UsageLog.self, from: Data(saved.utf8))
+        let use = try #require(log.models(.day, containing: date(2026, 12, 29), calendar: calendar).first)
+        #expect(use.name == "Sonnet" && use.totals.requests == 2 && use.totals.cost == 0.007752)
+        #expect(TextModel(rawValue: use.id) == nil)
+        // The chart draws only these, and colours them by position.
+        #expect(UsageLog.modelIDs.firstIndex(of: use.id) == 1)
+        #expect(TextModel.allCases.allSatisfy { UsageLog.modelIDs.contains($0.rawValue) })
     }
 
     @Test func transcribedWordsAreSplitBySpeechEngine() {
