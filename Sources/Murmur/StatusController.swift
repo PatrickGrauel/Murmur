@@ -7,10 +7,12 @@ import SwiftUI
 final class StatusController: NSObject {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let popover = NSPopover()
+    private let dictation: DictationController
     private var waving: Task<Void, Never>?
 
     init(settings: Settings, dictation: DictationController, openWindow: @escaping (MainView.Page) -> Void,
          openSetup: @escaping () -> Void) {
+        self.dictation = dictation
         super.init()
         let popover = popover
         let host = NSHostingController(rootView: PanelView(settings: settings, dictation: dictation, openWindow: { page in
@@ -77,6 +79,7 @@ final class StatusController: NSObject {
         if popover.isShown { return close() }
         guard let button = item.button else { return }
         NSApp.activate(ignoringOtherApps: true)
+        dictation.panelWillOpen()
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()
     }

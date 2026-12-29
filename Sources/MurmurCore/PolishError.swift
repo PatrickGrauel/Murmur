@@ -22,7 +22,7 @@ public enum PolishError: Error, Equatable, Sendable {
     public func message(for provider: Provider) -> String {
         let service = provider.service
         return switch self {
-        case .noKey: "no API key set"
+        case .noKey: "no \(provider.name) API key"
         case .capReached: "monthly spending cap reached"
         case .outOfCredit: "your \(provider.name) API credit has run out"
         case .billing: "there's a problem with your \(provider.name) API billing"

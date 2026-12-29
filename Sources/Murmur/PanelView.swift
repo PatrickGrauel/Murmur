@@ -4,7 +4,7 @@ import SwiftUI
 /// The panel that opens from the menu bar.
 struct PanelView: View {
     @Bindable var settings: Settings
-    let dictation: DictationController
+    @Bindable var dictation: DictationController
     let openWindow: (MainView.Page) -> Void
     let openSetup: () -> Void
 
@@ -46,7 +46,7 @@ struct PanelView: View {
                 }
                 language
                 Divider()
-                PolishSection(settings: settings, changed: dictation.forgetProblems) { openWindow(.keys) }
+                PolishSection(settings: settings, changed: dictation.forgetProblems, nudge: $dictation.keyNudge) { openWindow(.keys) }
                 Divider()
                 VStack(spacing: 2) {
                     PageButton(page: .style, detail: "A tone for each kind of app", open: openWindow)
@@ -235,6 +235,8 @@ struct PolishSection: View {
     @Bindable var settings: Settings
     /// Called when another key or service is used from now on.
     let changed: () -> Void
+    /// Points out a missing key. Only used together with `openKeys`.
+    var nudge = Binding.constant(false)
     /// Leads to the API Keys page. Without it, the key is edited right here, as in the setup.
     var openKeys: (() -> Void)?
 
@@ -254,17 +256,21 @@ struct PolishSection: View {
 
             if settings.polish {
                 ModelPicker(settings: settings)
-                Group {
-                    if let openKeys {
-                        KeyStatus(provider: settings.model.provider, openKeys: openKeys)
-                    } else {
-                        KeyEditor(provider: settings.model.provider, changed: changed)
-                    }
+                if let openKeys {
+                    KeyStatus(provider: settings.model.provider, nudge: nudge, openKeys: openKeys)
+                } else {
+                    KeyEditor(provider: settings.model.provider, changed: changed).id(settings.model.provider)
                 }
-                .id(settings.model.provider)
             }
         }
-        .onChange(of: settings.model.provider, changed)
+        .onChange(of: settings.model.provider) {
+            changed()
+            nudge.wrappedValue = true
+        }
+        .onChange(of: settings.polish) {
+            changed()
+            nudge.wrappedValue = settings.polish
+        }
     }
 }
 

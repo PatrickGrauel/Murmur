@@ -33,6 +33,8 @@ final class DictationController {
     private(set) var apiProblem: PolishError.Remedy?
     /// The same for OpenAI's speech recognition.
     private(set) var speechProblem: PolishError.Remedy?
+    /// Makes the panel point out the missing key.
+    var keyNudge = false
     /// Kept in memory only.
     private(set) var lastDictation: String?
     /// The last text that was rewritten. Kept in memory only.
@@ -51,6 +53,10 @@ final class DictationController {
     private let fixes = FixWatcher()
     /// Lowercased words not to suggest again until Murmur restarts.
     private var declined: Set<String> = []
+    /// The provider whose missing key was already mentioned in the pill, so it isn't repeated every time.
+    private var mentionedKey: Provider?
+    /// Whether a dictation went without cleanup for lack of a key since the panel was last open.
+    private var missedKey = false
 
     init(settings: Settings) {
         self.settings = settings
@@ -167,6 +173,8 @@ final class DictationController {
                     apiProblem = report(error, from: settings.model.provider, consequence: "Pasted without polish") ?? apiProblem
                 } else if let problem = heard.problem {
                     speechProblem = report(problem, from: .openAI, consequence: "Used Apple's speech recognition") ?? speechProblem
+                } else if result.error == .noKey, mentionMissingKey(of: settings.model.provider) {
+                    tell(.message("Pasted without polish: \(PolishError.noKey.message(for: settings.model.provider))"))
                 } else {
                     tell(.done)
                 }
@@ -274,6 +282,21 @@ final class DictationController {
     func forgetProblems() {
         apiProblem = nil
         speechProblem = nil
+        mentionedKey = nil
+    }
+
+    /// Whether the pill should say that there's no key: once per provider, until something about the keys changes.
+    private func mentionMissingKey(of provider: Provider) -> Bool {
+        // The setup has its own step for the key, after the test dictation.
+        guard settings.setup == .finished else { return false }
+        missedKey = true
+        defer { mentionedKey = provider }
+        return mentionedKey != provider
+    }
+
+    func panelWillOpen() {
+        if missedKey { keyNudge = true }
+        missedKey = false
     }
 
     /// Problems that need action get their own card in the panel, which outlasts the next dictation.

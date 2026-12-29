@@ -57,6 +57,7 @@ private struct SpeechCard: View {
     @Bindable var settings: Settings
     let changed: () -> Void
     let openKeys: () -> Void
+    @State private var keyNudge = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -79,11 +80,14 @@ private struct SpeechCard: View {
                 Text("**OpenAI:** highly recommended for anything more complex, especially jargon, technical terms or mixed languages, where it clearly outperformed Apple in our test. Uses the transcription model gpt-transcribe, which costs \(price) per hour of speech, usually far more than cleaning up the text. Your recordings, your languages and your dictionary words are sent to OpenAI. If it can't be reached, Apple's is used.")
             }
             .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            if settings.speech == .openAI { KeyStatus(provider: .openAI, openKeys: openKeys) }
+            if settings.speech == .openAI { KeyStatus(provider: .openAI, nudge: $keyNudge, openKeys: openKeys) }
         }
         .padding(16)
         .modifier(Card())
-        .onChange(of: settings.speech, changed)
+        .onChange(of: settings.speech) {
+            changed()
+            keyNudge = settings.speech == .openAI
+        }
     }
 
     private var price: String {

@@ -71,6 +71,7 @@ struct PolisherTests {
     @Test func missingKeySendsNothing() async {
         #expect(await polish(reply("x"), key: nil) == PolishResult(text: raw, error: .noKey))
         #expect(await polish(reply("x"), key: "") == PolishResult(text: raw, error: .noKey))
+        #expect(PolishError.noKey.message(for: .openAI) == "no OpenAI API key")
         #expect(StubAPI.request == nil)
     }
 

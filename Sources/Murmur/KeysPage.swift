@@ -35,16 +35,59 @@ struct KeysPage: View {
 /// Shows whether there's a key for a provider, and leads to the API Keys page.
 struct KeyStatus: View {
     let provider: Provider
+    /// Set to true to point out a missing key. Goes back to false once that's done.
+    @Binding var nudge: Bool
     let openKeys: () -> Void
-    @State private var hasKey = false
+    /// True until checked, so the button doesn't flash coral.
+    @State private var hasKey = true
+    @State private var shakes = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack {
             KeyLabel(provider: provider, hasKey: hasKey)
             Spacer()
-            Button(hasKey ? "API Keys…" : "Add Key…", action: openKeys).controlSize(.small)
+            Group {
+                if hasKey {
+                    Button("API Keys…", action: openKeys)
+                } else {
+                    Button("Add Key…", action: openKeys).buttonStyle(CoralButton())
+                }
+            }
+            .controlSize(.small)
+            // Small and short, so it says "over here" rather than "wrong".
+            .keyframeAnimator(initialValue: 0.0, trigger: shakes) { $0.offset(x: $1) } keyframes: { _ in
+                CubicKeyframe(4, duration: 0.07)
+                CubicKeyframe(-4, duration: 0.09)
+                CubicKeyframe(3, duration: 0.09)
+                CubicKeyframe(-2, duration: 0.08)
+                CubicKeyframe(0, duration: 0.07)
+            }
         }
         .modifier(KeyWatch(provider: provider, hasKey: $hasKey))
+        .onChange(of: nudge, initial: true) {
+            guard nudge else { return }
+            nudge = false
+            hasKey = Keychain.hasKey(for: provider)
+            guard !hasKey, !reduceMotion else { return }
+            Task {
+                // Let the row or the panel appear first.
+                try? await Task.sleep(for: .milliseconds(300))
+                if !hasKey { shakes += 1 }
+            }
+        }
+    }
+}
+
+/// Stays coral in a window that isn't in front, where macOS turns its own prominent buttons grey.
+private struct CoralButton: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(Color.brandInk)
+            .padding(.horizontal, 10)
+            .frame(height: 20)
+            .background(Color.brandCoral.opacity(configuration.isPressed ? 0.75 : 1), in: .rect(cornerRadius: 5))
     }
 }
 
@@ -151,7 +194,7 @@ private struct KeyWatch: ViewModifier {
     @Binding var hasKey: Bool
 
     func body(content: Content) -> some View {
-        content.task {
+        content.task(id: provider) {
             while !Task.isCancelled {
                 hasKey = Keychain.hasKey(for: provider)
                 try? await Task.sleep(for: .seconds(1))

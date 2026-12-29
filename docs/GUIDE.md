@@ -22,6 +22,8 @@ While you speak, a pill at the bottom of the screen moves with your voice and sh
 
 If Claude or OpenAI can't be used because of your account or key (no credit, a spend limit, an invalid or expired key), the panel also shows what to do, until it works again or you change the key.
 
+Without a key for the chosen model, your words are pasted without cleanup. The pill mentions it once, and **Add Key…** in the panel turns coral.
+
 **Theme** under Settings changes the panel, the settings window and the recording pill: light, black, glass, or auto to follow your Mac.
 
 To hide the pill, turn off **Show recording pill** under Settings. The menu bar icon still shows when you're recording, and problems still appear in the pill.
