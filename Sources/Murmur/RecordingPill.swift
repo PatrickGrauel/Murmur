@@ -83,8 +83,12 @@ struct PillSurface: ViewModifier {
     func body(content: Content) -> some View {
         switch look {
         case .glass:
-            // The slight tint keeps white text readable over a white page.
-            content.glassEffect(.clear.tint(.black.opacity(0.35)), in: .capsule)
+            // The tint keeps white text readable over a white page. The bright edge and the shadow
+            // set the pill apart from a dark window, where the glass alone all but disappears.
+            content
+                .glassEffect(.clear.tint(.black.opacity(0.55)), in: .capsule)
+                .overlay { Capsule().strokeBorder(.white.opacity(0.45)) }
+                .shadow(color: .black.opacity(0.3), radius: 7, y: 3)
         case .black: solid(content, .black, border: .white.opacity(0.16))
         case .light: solid(content, .white, border: .black.opacity(0.1))
         }
