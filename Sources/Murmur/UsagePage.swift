@@ -13,40 +13,20 @@ struct ModelPicker: View {
     @Bindable var settings: Settings
 
     var body: some View {
-        // Side by side in the window, stacked in the narrow panel.
-        ViewThatFits(in: .horizontal) {
-            HStack {
-                VStack(alignment: .leading, spacing: 1) { labels }
-                Spacer()
-                picker.fixedSize()
+        // One layout for every model, so the row doesn't move when another is chosen.
+        HStack {
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Model").font(.callout)
+                Text("By \(settings.model.provider.name)").font(.caption).foregroundStyle(.secondary)
             }
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .firstTextBaseline) {
-                    labels
-                    Spacer(minLength: 0)
-                }
-                picker.buttonSizing(.flexible)
+            .lineLimit(1)
+            Spacer()
+            Picker("Model", selection: $settings.model) {
+                ForEach(TextModel.allCases, id: \.self) { Text($0.name) }
             }
-        }
-    }
-
-    @ViewBuilder private var labels: some View {
-        Text("Model").font(.callout)
-        Text(detail).font(.caption).foregroundStyle(.secondary)
-    }
-
-    private var picker: some View {
-        Picker("Model", selection: $settings.model) {
-            ForEach(TextModel.allCases, id: \.self) { Text($0.name) }
-        }
-        .pickerStyle(.segmented).tint(.selection)
-        .labelsHidden()
-    }
-
-    private var detail: String {
-        switch settings.model {
-        case .haiku: "Fast and cheap"
-        case .luna: "By OpenAI, priced like Haiku"
+            .pickerStyle(.segmented).tint(.selection)
+            .labelsHidden()
+            .fixedSize()
         }
     }
 }
