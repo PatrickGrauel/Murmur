@@ -12,7 +12,9 @@ main() {
     [[ "$(sysctl -n hw.optional.arm64 2>/dev/null)" == "1" ]] || fail "Murmur needs a Mac with Apple silicon."
     local version
     version="$(sw_vers -productVersion)"
-    (( ${version%%.*} >= 27 )) || fail "Murmur needs macOS 27 or later. This Mac has $version."
+    local major minor
+    IFS=. read -r major minor _ <<< "$version"
+    (( major > 26 || (major == 26 && ${minor:-0} >= 1) )) || fail "Murmur needs macOS 26.1 or later. This Mac has $version."
     [[ -w /Applications ]] || fail "This account can't write to /Applications. Use an administrator account."
 
     TEMP="$(mktemp -d)"

@@ -36,7 +36,7 @@ If another dictation app uses fn or the same Option shortcuts, quit it or change
 
 ## Setup
 
-The first launch opens a setup window: microphone, Accessibility, the fn key, your language, a test dictation, and an optional API key. Only the two permissions are required. If you close it early, it opens again the next time Murmur starts, and the menu bar panel has a **Continue…** button. To go through it again later, use **Open Setup…** under Settings.
+The first launch opens a setup window: microphone, Accessibility, the fn key, your language, a test dictation, an optional API key, and a few things to try. To see those again, click **Show…** next to **Things to try** under Settings. Only the two permissions are required. If you close it early, it opens again the next time Murmur starts, and the menu bar panel has a **Continue…** button. To go through it again later, use **Open Setup…** under Settings.
 
 ## Speech recognition
 
@@ -49,6 +49,10 @@ Under Settings you can switch to OpenAI's `gpt-transcribe` with your own OpenAI 
 ## Styles
 
 Murmur picks a style by the app in front: personal messages, work messages, email or everything else. For websites it reads the browser window's title. You can assign more apps to a group. Styles are part of polishing, so they need it turned on.
+
+Dictations stay in the language you speak. To get a translation, ask for it and say the text in the same dictation: "Translate the following sentence into Spanish: I would like to buy a cake today." Only the Spanish sentence is pasted.
+
+To change what the AI does with your dictations, click **Edit Prompt…** at the bottom of the Style page. The same prompt is used for Claude and GPT Luna, and the style, your dictionary and the context are added to it. **Reset to Default**, then **Save**, brings the original back. Until you change the prompt, updates to Murmur also update it; your own version stays as it is. Transforms have their own prompts.
 
 ## Dictionary
 
@@ -82,6 +86,7 @@ Costs are calculated from list prices, using the tokens Anthropic and OpenAI rep
 
 - Audio leaves the Mac only if you switch speech recognition to OpenAI. Then each recording goes to OpenAI's API, with your languages and dictionary words.
 - Transcripts go to Anthropic's API, or OpenAI's if you chose GPT Luna, only if polish or "Apply after every dictation" is on, and selected text only when you use a transform. Your dictionary goes along with each transcript.
+- So the AI can tell which words were misheard, the name of the app you're typing in and your last dictations there also go along: at most three from the past ten minutes, shortened to their last 300 characters. Only dictations the same provider already cleaned up are used. A browser counts as one app, whatever the website.
 - Screen captures are read on the Mac and never sent. macOS hands each one over as a temporary file, which Murmur deletes right after reading it.
 - Audio, transcripts and changes are kept in memory only, never written to disk or logged. Usage is saved as daily counts without any text.
 - If **Suggest words I correct** is on, Murmur reads the text field you dictated into for up to a minute after pasting. The text is compared on the Mac, kept in memory only and never sent. Password fields are skipped.

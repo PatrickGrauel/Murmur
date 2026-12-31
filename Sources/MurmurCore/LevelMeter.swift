@@ -12,8 +12,8 @@ public final class LevelMeter: Sendable {
 
     public init() {}
 
-    public func add(_ buffer: AVReadOnlyAudioPCMBuffer) {
-        add(Self.levels(of: AVAudioPCMBuffer(copying: buffer)), at: ProcessInfo.processInfo.systemUptime)
+    public func add(_ piece: AudioPiece) {
+        add(Self.levels(of: piece.buffer), at: ProcessInfo.processInfo.systemUptime)
     }
 
     /// Schedules the slices one after another from `time`, so they play back as they were spoken.

@@ -13,6 +13,7 @@ struct SetupStepTests {
     @Test func dictationIsTriedBeforeTheOptionalKey() {
         #expect(SetupStep.microphone.previous == nil)
         #expect(SetupStep.tryIt.next == .polish)
-        #expect(SetupStep.polish.next == nil)
+        #expect(SetupStep.polish.next == .explore)
+        #expect(SetupStep.explore.next == nil)
     }
 }

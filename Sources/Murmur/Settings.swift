@@ -16,6 +16,10 @@ final class Settings {
     var polish = UserDefaults.standard.object(forKey: "polish") as? Bool ?? true {
         didSet { UserDefaults.standard.set(polish, forKey: "polish") }
     }
+    /// The user's own cleanup prompt. Nil while the default is used.
+    private(set) var cleanupPrompt = UserDefaults.standard.string(forKey: "cleanupPrompt") {
+        didSet { UserDefaults.standard.set(cleanupPrompt, forKey: "cleanupPrompt") }
+    }
     var model = stored("model") ?? TextModel.haiku { didSet { store(model, "model") } }
 
     /// What turns speech into text. OpenAI is opt-in: it costs money and gets the recordings.
@@ -117,6 +121,10 @@ final class Settings {
     func learn(_ fix: Fix) { dictionary.learn(fix) }
 
     func delete(_ entry: DictionaryEntry) { dictionary.removeAll { $0.id == entry.id } }
+
+    // MARK: Cleanup prompt
+
+    func setCleanupPrompt(_ text: String) { cleanupPrompt = Polisher.customPrompt(from: text) }
 
     // MARK: Styles
 

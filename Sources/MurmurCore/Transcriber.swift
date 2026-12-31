@@ -45,10 +45,14 @@ public enum Transcriber {
     /// Transcribes audio while it arrives and returns the text once the stream ends.
     /// Cancelling the surrounding task stops the analysis and throws.
     public static func transcribe(
-        _ audio: AsyncStream<AVReadOnlyAudioPCMBuffer>, language: Language
+        _ audio: AsyncStream<AudioPiece>, language: Language
     ) async throws -> String {
         let transcriber = try await module(for: language)
         try await install([transcriber])
+        guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]) else {
+            throw TranscriptionError.unsupportedLanguage(language.name)
+        }
+        var converter = AudioFormatConverter(to: format)
 
         // "Lingering" keeps the model warm between dictations but lets the system
         // reclaim the memory after a while.
@@ -61,25 +65,19 @@ public enum Transcriber {
         do {
             try await analyzer.start(inputSequence: inputs)
 
-            var converter: AnalyzerInputConverter?
-            var format: AVAudioFormat?
-            for await buffer in audio {
-                // The format can change midway, e.g. when headphones connect.
-                if converter == nil || buffer.format != format {
-                    for input in try converter?.flush() ?? [] { continuation.yield(input) }
-                    converter = try await .converter(compatibleWith: [transcriber])
-                    format = buffer.format
-                }
-                for input in try converter?.convert(AVAudioPCMBuffer(copying: buffer), at: nil) ?? [] { continuation.yield(input) }
+            var hasInput = false
+            for await piece in audio {
+                hasInput = true
+                for buffer in try converter.add(piece.buffer) { continuation.yield(AnalyzerInput(buffer: buffer)) }
             }
             try Task.checkCancellation()
             // Without any input the analyzer would wait for some forever.
-            guard converter != nil else {
+            guard hasInput else {
                 continuation.finish()
                 await analyzer.cancelAndFinishNow()
                 return ""
             }
-            for input in try converter?.flush() ?? [] { continuation.yield(input) }
+            for buffer in try converter.finish() { continuation.yield(AnalyzerInput(buffer: buffer)) }
             continuation.finish()
             try await analyzer.finalizeAndFinishThroughEndOfInput()
         } catch {

@@ -1,6 +1,6 @@
 /// The steps of the first-run setup, in order.
 public enum SetupStep: Int, CaseIterable, Sendable {
-    case microphone, accessibility, fnKey, language, tryIt, polish
+    case microphone, accessibility, fnKey, language, tryIt, polish, explore
 
     public var previous: SetupStep? { SetupStep(rawValue: rawValue - 1) }
     public var next: SetupStep? { SetupStep(rawValue: rawValue + 1) }

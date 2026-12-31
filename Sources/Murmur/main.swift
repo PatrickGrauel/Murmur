@@ -17,7 +17,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let dictation = DictationController(settings: settings)
         let setup = SetupWindow(settings: settings, dictation: dictation)
         self.setup = setup
-        let window = MainWindow(settings: settings, dictation: dictation) { setup.open() }
+        let window = MainWindow(settings: settings, dictation: dictation,
+                                openSetup: { setup.open() }, openTour: { setup.openTour() })
         let status = StatusController(settings: settings, dictation: dictation,
                                       openWindow: { window.open($0) }, openSetup: { setup.open() })
         dictation.takesDictation = { setup.takesDictation }

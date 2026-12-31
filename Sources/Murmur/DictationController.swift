@@ -51,6 +51,8 @@ final class DictationController {
     private var pending = 0 { didSet { stateChanged() } }
     private var lastPaste: Task<Void, Never>?
     private let fixes = FixWatcher()
+    /// Helps the AI understand the next dictation. Kept in memory only.
+    private var recent = RecentDictations()
     /// Lowercased words not to suggest again until Murmur restarts.
     private var declined: Set<String> = []
     /// The provider whose missing key was already mentioned in the pill, so it isn't repeated every time.
@@ -122,7 +124,7 @@ final class DictationController {
         onFeedback?(.recording(recorder.meter, settings.language))
     }
 
-    private func transcribe(_ audio: AsyncStream<AVReadOnlyAudioPCMBuffer>) -> Task<Heard, any Error> {
+    private func transcribe(_ audio: AsyncStream<AudioPiece>) -> Task<Heard, any Error> {
         let language = settings.language
         // Without a key or at the cap, nothing is sent and Apple's recognition is used.
         guard settings.speech == .openAI, !settings.isCapReached, let key = Keychain.apiKey(for: .openAI) else {
@@ -165,7 +167,7 @@ final class DictationController {
                 await previous?.value
                 return
             }
-            let result = await polished(heard.text, style: recording.style)
+            let result = await polished(heard.text, style: recording.style, target: recording.target)
             await previous?.value
             lastDictation = result.text
             let pasted = await Paster.paste(result.text, into: recording.target) {
@@ -252,27 +254,31 @@ final class DictationController {
         return heard
     }
 
-    private func polished(_ heard: String, style: WritingStyle) async -> PolishResult {
+    private func polished(_ heard: String, style: WritingStyle, target: NSRunningApplication?) async -> PolishResult {
         let dictionary = settings.dictionary
         let raw = dictionary.corrected(heard)
         guard settings.autoTransform != nil || settings.polish else { return PolishResult(text: raw, error: nil) }
         if settings.isCapReached { return PolishResult(text: raw, error: .capReached) }
 
         let model = settings.model, key = Keychain.apiKey(for: model.provider)
+        let app = target?.bundleIdentifier
+        let context = DictationContext(app: target?.localizedName, earlier: recent.texts(for: app, provider: model.provider))
         let result: PolishResult
         let title: String
         if let transform = settings.autoTransform {
             title = transform.name
             result = await polisher.transform(
-                raw, with: transform, isTranscript: true, dictionary: dictionary, model: model, apiKey: key)
+                raw, with: transform, isTranscript: true, dictionary: dictionary, context: context, model: model, apiKey: key)
         } else {
             title = "Dictation"
             result = await polisher.polish(
-                raw, style: style, dictionary: dictionary, model: model, apiKey: key)
+                raw, style: style, dictionary: dictionary, context: context, prompt: settings.cleanupPrompt, model: model, apiKey: key)
         }
         if result.error == nil {
             apiProblem = nil
             settings.countCleanup(of: heard, by: model)
+            // Only text the provider has already seen, so nothing dictated without AI is sent later.
+            recent.add(result.text, app: app, provider: model.provider)
             lastChange = TextChange(title: title, before: heard, after: result.text)
         }
         return result

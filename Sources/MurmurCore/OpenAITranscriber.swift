@@ -41,11 +41,11 @@ public struct OpenAITranscriber: Sendable {
     /// Collects the audio, sends it, and falls back to Apple's recognition if that fails.
     /// - Parameter languages: The one being spoken first, then others that may be mixed in.
     public func transcribe(
-        _ audio: AsyncStream<AVReadOnlyAudioPCMBuffer>, languages: [Language], words: [String], apiKey: String?,
-        fallback: @Sendable (AsyncStream<AVReadOnlyAudioPCMBuffer>) async throws -> String
+        _ audio: AsyncStream<AudioPiece>, languages: [Language], words: [String], apiKey: String?,
+        fallback: @Sendable (AsyncStream<AudioPiece>) async throws -> String
     ) async throws -> Heard {
         var recording = SpeechRecording()
-        for await buffer in audio { try recording.add(AVAudioPCMBuffer(copying: buffer)) }
+        for await piece in audio { try recording.add(piece.buffer) }
         try recording.finish()
         try Task.checkCancellation()
         // Speech models tend to make up words for silence.
@@ -111,54 +111,21 @@ struct SpeechRecording {
         commonFormat: .pcmFormatInt16, sampleRate: Double(rate), channels: 1, interleaved: true)!
 
     private(set) var samples: [Int16] = []
-    private var converter: AVAudioConverter?
+    private var converter = AudioFormatConverter(to: format)
 
     var seconds: Double { Double(samples.count) / Double(Self.rate) }
 
     /// Even quiet speech peaks well above this, 0.3% of full scale.
     var isSilent: Bool { !samples.contains { $0.magnitude > 100 } }
 
-    mutating func add(_ buffer: AVAudioPCMBuffer) throws {
-        // The format can change midway, e.g. when headphones connect.
-        if converter?.inputFormat != buffer.format {
-            try finish()
-            converter = AVAudioConverter(from: buffer.format, to: Self.format)
-            // Built-in microphones can have several channels; the first is enough.
-            if buffer.format.channelCount > 1 { converter?.channelMap = [0] }
-        }
-        try convert(buffer)
-    }
+    mutating func add(_ buffer: AVAudioPCMBuffer) throws { append(try converter.add(buffer)) }
 
-    /// Gets the last samples out of the converter.
-    mutating func finish() throws {
-        guard converter != nil else { return }
-        try convert(nil)
-        converter = nil
-    }
+    mutating func finish() throws { append(try converter.finish()) }
 
-    private mutating func convert(_ buffer: AVAudioPCMBuffer?) throws {
-        guard let converter else { throw PolishError.unusableReply }
-        let ratio = Self.format.sampleRate / converter.inputFormat.sampleRate
-        let capacity = AVAudioFrameCount(Double(buffer?.frameLength ?? 0) * ratio) + 1024
-        nonisolated(unsafe) var next = buffer
-        let isLast = buffer == nil
-        while true {
-            guard let output = AVAudioPCMBuffer(pcmFormat: Self.format, frameCapacity: capacity) else { return }
-            var error: NSError?
-            let status = converter.convert(to: output, error: &error) { _, status in
-                guard let input = next else {
-                    status.pointee = isLast ? .endOfStream : .noDataNow
-                    return nil
-                }
-                next = nil
-                status.pointee = .haveData
-                return input
-            }
-            if let error { throw error }
-            if let data = output.int16ChannelData?[0] {
-                samples.append(contentsOf: UnsafeBufferPointer(start: data, count: Int(output.frameLength)))
-            }
-            guard status == .haveData, output.frameLength > 0 else { return }
+    private mutating func append(_ pieces: [AVAudioPCMBuffer]) {
+        for piece in pieces {
+            guard let data = piece.int16ChannelData?[0] else { continue }
+            samples.append(contentsOf: UnsafeBufferPointer(start: data, count: Int(piece.frameLength)))
         }
     }
 
@@ -177,15 +144,15 @@ struct SpeechRecording {
     }
 
     /// The recording again, in one-second pieces.
-    func stream() -> AsyncStream<AVReadOnlyAudioPCMBuffer> {
-        let (stream, continuation) = AsyncStream<AVReadOnlyAudioPCMBuffer>.makeStream()
+    func stream() -> AsyncStream<AudioPiece> {
+        let (stream, continuation) = AsyncStream<AudioPiece>.makeStream()
         for start in Swift.stride(from: 0, to: samples.count, by: Self.rate) {
             let piece = samples[start..<min(start + Self.rate, samples.count)]
             guard let buffer = AVAudioPCMBuffer(pcmFormat: Self.format, frameCapacity: AVAudioFrameCount(piece.count)),
                   let target = buffer.int16ChannelData?[0] else { continue }
             for (offset, sample) in piece.enumerated() { target[offset] = sample }
             buffer.frameLength = AVAudioFrameCount(piece.count)
-            continuation.yield(AVReadOnlyAudioPCMBuffer(copying: buffer))
+            continuation.yield(AudioPiece(copying: buffer))
         }
         continuation.finish()
         return stream

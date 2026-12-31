@@ -10,6 +10,7 @@ It's free and lives quietly in your menu bar.
 
 - 🎙️ **Write by talking.** It works in the apps you already use, in up to five languages of your choice.
 - ✨ **Say it messily, get it clean.** With the optional AI cleanup, the ums disappear, the punctuation is right, and "Thursday, no wait, Friday" becomes "Friday".
+- 🌍 **Translate as you speak.** With AI cleanup on, say "Translate into Spanish: I'd like to buy a cake today" and Murmur types "Me gustaría comprar un pastel hoy."
 - 💬 **Sound right everywhere.** Relaxed in messages, polished in email. You choose the style for each kind of app.
 - 🪄 **Improve what's already written.** Select some text and press a shortcut to make it clearer or fix the grammar.
 - 📷 **Copy text you can't select.** Drag over a video, a scan or an error message, and its text is ready to paste.
@@ -17,7 +18,7 @@ It's free and lives quietly in your menu bar.
 
 ## Install
 
-You need a Mac with Apple silicon (M1 or later) and **macOS 27**.
+You need a Mac with Apple silicon (M1 or later) and **macOS 26.1** or later.
 
 1. Open **Terminal**: press ⌘ Space, type "Terminal" and press Return.
 2. Paste this line and press Return:
@@ -26,7 +27,7 @@ You need a Mac with Apple silicon (M1 or later) and **macOS 27**.
    curl -fsSL https://raw.githubusercontent.com/PatrickGrauel/Murmur/main/install.sh | bash
    ```
 
-3. Murmur opens and walks you through the setup: allowing the **Microphone**, to hear you, and **Accessibility**, to type into your apps, freeing the fn key, choosing your language, and a first dictation to try it out.
+3. Murmur opens and walks you through the setup: allowing the **Microphone**, to hear you, and **Accessibility**, to type into your apps, freeing the fn key, choosing your language, a first dictation to try it out, and a few examples of what else it can do.
 
 After that, Murmur is the M-shaped icon in your menu bar. Click into any text field, hold **fn** and say something.
 
@@ -63,7 +64,7 @@ The [guide](docs/GUIDE.md) covers everything else, including styles, your dictio
 ## Your privacy
 
 - **Your voice stays on your Mac, unless you choose otherwise.** Speech is turned into text on the Mac itself. Only if you switch speech recognition to OpenAI are recordings sent there, with your languages and dictionary words.
-- **Text is sent only for AI features.** With cleanup, or a rewrite applied to every dictation, the text and your dictionary go to Anthropic, or to OpenAI if you chose its model. With both off, the text stays on your Mac. Text you select is sent only when you press a rewrite shortcut.
+- **Text is sent only for AI features.** With cleanup, or a rewrite applied to every dictation, the text and your dictionary go to Anthropic, or to OpenAI if you chose its model. So the AI knows what you're talking about, the name of the app you're typing in and up to three recent dictations there go along. With both off, the text stays on your Mac. Text you select is sent only when you press a rewrite shortcut.
 - **Screen captures are never sent anywhere.**
 - **What you say isn't saved.** Murmur keeps your settings, your dictionary and daily counts, such as the number of words.
 

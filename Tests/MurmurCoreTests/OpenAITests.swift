@@ -62,9 +62,9 @@ extension PolisherTests {
     // MARK: Speech
 
     /// A 440 Hz tone, or silence, as a stereo microphone would deliver it.
-    private func audio(seconds: Double, volume: Float = 0.3) -> AsyncStream<AVReadOnlyAudioPCMBuffer> {
+    private func audio(seconds: Double, volume: Float = 0.3) -> AsyncStream<AudioPiece> {
         let format = AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 2)!
-        let (stream, continuation) = AsyncStream<AVReadOnlyAudioPCMBuffer>.makeStream()
+        let (stream, continuation) = AsyncStream<AudioPiece>.makeStream()
         for piece in 0..<Int(seconds * 10) {
             let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 4800)!
             buffer.frameLength = 4800
@@ -73,7 +73,7 @@ extension PolisherTests {
                     buffer.floatChannelData![channel][frame] = volume * sin(2 * .pi * 440 * Float(piece * 4800 + frame) / 48_000)
                 }
             }
-            continuation.yield(AVReadOnlyAudioPCMBuffer(copying: buffer))
+            continuation.yield(AudioPiece(copying: buffer))
         }
         continuation.finish()
         return stream
@@ -124,7 +124,7 @@ extension PolisherTests {
                 audio(seconds: 2.5), languages: [.english], words: [], apiKey: "test-key"
             ) { audio in
                 var frames = 0
-                for await buffer in audio { frames += Int(buffer.frameLength) }
+                for await piece in audio { frames += Int(piece.buffer.frameLength) }
                 return abs(frames - 40_000) < 400 ? "all of it" : "\(frames) frames"
             }
             #expect(heard == Heard(text: "all of it", problem: error))
@@ -133,7 +133,7 @@ extension PolisherTests {
 
     @Test func cancelledSpeechIsNotSent() async throws {
         StubAPI.request = nil
-        let (audio, continuation) = AsyncStream<AVReadOnlyAudioPCMBuffer>.makeStream()
+        let (audio, continuation) = AsyncStream<AudioPiece>.makeStream()
         let transcriber = OpenAITranscriber(configuration: stubbed)
         let task = Task { try await transcriber.transcribe(audio, languages: [.english], words: [], apiKey: "test-key") { _ in "fallback" } }
         try await Task.sleep(for: .milliseconds(50))

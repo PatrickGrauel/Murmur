@@ -160,7 +160,73 @@ struct StylePage: View {
             .fixedSize(horizontal: false, vertical: true)
 
             AppGroup(settings: settings, context: context)
+
+            CleanupPromptCard(settings: settings)
         }
+    }
+}
+
+private struct CleanupPromptCard: View {
+    let settings: Settings
+    @State private var isEditing = false
+
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Cleanup prompt").font(.headline)
+                Text(settings.cleanupPrompt == nil ? "What the AI is told to do with your dictations, in every style"
+                        : "Customized. Used for your dictations in every style")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button("Edit Prompt…") { isEditing = true }
+        }
+        .padding(16)
+        .modifier(Card())
+        .sheet(isPresented: $isEditing) {
+            CleanupPromptEditor(settings: settings, text: settings.cleanupPrompt ?? Polisher.defaultPrompt)
+        }
+    }
+}
+
+private struct CleanupPromptEditor: View {
+    let settings: Settings
+    @State var text: String
+    @Environment(\.dismiss) private var dismiss
+
+    private var isEmpty: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Cleanup prompt").font(.system(size: 18, weight: .semibold, design: .rounded))
+                Text("Haiku and GPT Luna both get this. Murmur adds the style, your dictionary and the context by itself. If a reply is much longer than what you said, your words are pasted without cleanup.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            TextEditor(text: $text)
+                .font(.body)
+                .scrollContentBackground(.hidden)
+                .padding(8)
+                .frame(height: 340)
+                .modifier(Card())
+                .accessibilityLabel("Cleanup prompt")
+            HStack {
+                // Only fills in the text, so Cancel still brings the user's own prompt back.
+                Button("Reset to Default") { text = Polisher.defaultPrompt }
+                    .disabled(text == Polisher.defaultPrompt)
+                Spacer()
+                Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Save") {
+                    settings.setCleanupPrompt(text)
+                    dismiss()
+                }
+                .keyboardShortcut(.defaultAction)
+                .tint(.selection)
+                .disabled(isEmpty)
+            }
+        }
+        .padding(22)
+        .frame(width: 600)
     }
 }
 

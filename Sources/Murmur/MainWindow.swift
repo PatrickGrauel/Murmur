@@ -11,7 +11,7 @@ final class MainWindow {
     private let navigation = Navigation()
     private let window: NSWindow
 
-    init(settings: Settings, dictation: DictationController, openSetup: @escaping () -> Void) {
+    init(settings: Settings, dictation: DictationController, openSetup: @escaping () -> Void, openTour: @escaping () -> Void) {
         window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 860, height: 600),
                           styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                           backing: .buffered, defer: true)
@@ -21,7 +21,8 @@ final class MainWindow {
         window.isReleasedWhenClosed = false
         window.contentMinSize = CGSize(width: 760, height: 520)
         window.contentViewController = NSHostingController(
-            rootView: MainView(settings: settings, dictation: dictation, navigation: navigation, openSetup: openSetup))
+            rootView: MainView(settings: settings, dictation: dictation, navigation: navigation, openSetup: openSetup,
+                               openTour: openTour))
         window.setContentSize(CGSize(width: 860, height: 600))
         window.center()
         followTheme(of: settings)
@@ -79,29 +80,42 @@ struct MainView: View {
     let dictation: DictationController
     @Bindable var navigation: MainWindow.Navigation
     let openSetup: () -> Void
+    let openTour: () -> Void
+    @State private var pageHeight: CGFloat = 0
 
     var body: some View {
         HStack(spacing: 0) {
             sidebar
             ScrollView {
-                Group {
-                    switch navigation.page {
-                    case .style: StylePage(settings: settings)
-                    case .dictionary: DictionaryPage(settings: settings, dictation: dictation)
-                    case .transforms: TransformsPage(settings: settings)
-                    case .changes: ChangesPage(change: dictation.lastChange)
-                    case .languages: LanguagesPage(settings: settings, dictation: dictation)
-                    case .usage: UsagePage(settings: settings)
-                    case .keys: KeysPage(changed: dictation.forgetProblems)
-                    case .settings:
-                        SettingsPage(settings: settings, forgetProblems: dictation.forgetProblems,
-                                     openKeys: { navigation.page = .keys }, openSetup: openSetup)
+                VStack(spacing: 0) {
+                    Group {
+                        switch navigation.page {
+                        case .style: StylePage(settings: settings)
+                        case .dictionary: DictionaryPage(settings: settings, dictation: dictation)
+                        case .transforms: TransformsPage(settings: settings)
+                        case .changes: ChangesPage(change: dictation.lastChange)
+                        case .languages: LanguagesPage(settings: settings, dictation: dictation)
+                        case .usage: UsagePage(settings: settings)
+                        case .keys: KeysPage(changed: dictation.forgetProblems)
+                        case .settings:
+                            SettingsPage(settings: settings, forgetProblems: dictation.forgetProblems,
+                                         openKeys: { navigation.page = .keys }, openSetup: openSetup, openTour: openTour)
+                        }
+                    }
+                    .frame(maxWidth: 760, alignment: .leading)
+                    .padding(32)
+                    if navigation.page == .dictionary {
+                        // In the corner of the window, or below a list that fills it.
+                        Spacer(minLength: 0)
+                        ReadingDinosaur()
+                            .frame(height: 140)
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                            .padding([.trailing, .bottom], 18)
                     }
                 }
-                .frame(maxWidth: 760, alignment: .leading)
-                .padding(32)
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, minHeight: pageHeight, alignment: .top)
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { pageHeight = $0 }
             .background { ThemeBackground(theme: settings.theme) }
         }
         .ignoresSafeArea()

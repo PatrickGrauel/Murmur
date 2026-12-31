@@ -150,6 +150,73 @@ struct PolisherTests {
         #expect(await polisher.transform(raw, with: transform, apiKey: "test-key") == PolishResult(text: raw, error: .unavailable(529)))
     }
 
+    @Test func misheardWordsAreRepairedInTranscriptsOnly() async throws {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubAPI.self]
+        let polisher = Polisher(configuration: configuration)
+        let transform = Transform(name: "Test", summary: "", prompt: "Make it rhyme", digit: nil)
+        func sent() throws -> String { String(decoding: try #require(StubAPI.body), as: UTF8.self) }
+        StubAPI.response = reply("x")
+        _ = await polisher.polish(raw, apiKey: "test-key")
+        #expect(try sent().contains("Repair misheard words"))
+        _ = await polisher.transform(raw, with: transform, isTranscript: true, apiKey: "test-key")
+        #expect(try sent().contains("Repair misheard words"))
+        // Text the user selected was typed, not heard.
+        _ = await polisher.transform(raw, with: transform, apiKey: "test-key")
+        #expect(try !sent().contains("Repair misheard words"))
+    }
+
+    @Test func contextGoesAlongWithTranscriptsOnly() async throws {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubAPI.self]
+        let polisher = Polisher(configuration: configuration)
+        let transform = Transform(name: "Test", summary: "", prompt: "Make it rhyme", digit: nil)
+        let context = DictationContext(app: "Xcode", earlier: ["Fix the build."])
+        func sent() throws -> (system: String, message: String) {
+            let body = try JSONSerialization.jsonObject(with: try #require(StubAPI.body)) as? [String: Any]
+            let messages = body?["messages"] as? [[String: String]]
+            return (try #require(body?["system"] as? String), try #require(messages?.first?["content"]))
+        }
+        let expected = "<context>\nApp: Xcode\nEarlier dictations, oldest first:\n- Fix the build.\n</context>\n\n"
+        StubAPI.response = reply("x")
+        _ = await polisher.polish(raw, context: context, apiKey: "test-key")
+        #expect(try sent().message == expected + "<transcript>\n\(raw)\n</transcript>")
+        #expect(try sent().system.contains("<context>"))
+        _ = await polisher.transform(raw, with: transform, isTranscript: true, context: context, apiKey: "test-key")
+        #expect(try sent().message.hasPrefix(expected))
+        #expect(try sent().system.contains("<context>"))
+        _ = await polisher.transform(raw, with: transform, context: context, apiKey: "test-key")
+        #expect(try !sent().message.contains("<context>") && !sent().system.contains("<context>"))
+        _ = await polisher.polish(raw, apiKey: "test-key")
+        #expect(try !sent().message.contains("<context>") && !sent().system.contains("<context>"))
+    }
+
+    @Test func ownPromptReplacesTheDefault() async throws {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubAPI.self]
+        let polisher = Polisher(configuration: configuration)
+        func system() throws -> String {
+            let body = try JSONSerialization.jsonObject(with: try #require(StubAPI.body)) as? [String: Any]
+            return try #require(body?["system"] as? String)
+        }
+        StubAPI.response = reply("x")
+        _ = await polisher.polish(
+            raw, style: .veryCasual, dictionary: [DictionaryEntry(word: "Agung")],
+            context: DictationContext(app: "Xcode"), prompt: "Only fix commas.", apiKey: "test-key")
+        let own = try system()
+        #expect(own.hasPrefix("Only fix commas.") && !own.contains("Repair misheard words"))
+        // What the app adds by itself stays.
+        for part in ["<transcript>", "nothing else", "very casual message", "- Agung", "<context>"] { #expect(own.contains(part)) }
+        _ = await polisher.polish(raw, apiKey: "test-key")
+        #expect(try system().hasPrefix(Polisher.defaultPrompt))
+    }
+
+    @Test func defaultPromptIsNotStored() {
+        #expect(Polisher.customPrompt(from: Polisher.defaultPrompt + "\n") == nil)
+        #expect(Polisher.customPrompt(from: " \n") == nil)
+        #expect(Polisher.customPrompt(from: " Only fix commas.\n") == "Only fix commas.")
+    }
+
     @Test func usageIsReportedEvenForUnusableReplies() async throws {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [StubAPI.self]

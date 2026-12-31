@@ -56,7 +56,7 @@ struct TranscriberTests {
     }
 
     @Test(.timeLimit(.minutes(1))) func noAudioGivesNoText() async throws {
-        let (audio, continuation) = AsyncStream<AVReadOnlyAudioPCMBuffer>.makeStream()
+        let (audio, continuation) = AsyncStream<AudioPiece>.makeStream()
         continuation.finish()
         #expect(try await Transcriber.transcribe(audio, language: .english).isEmpty)
     }
@@ -65,14 +65,14 @@ struct TranscriberTests {
         let format = AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1)!
         let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 96_000)!
         buffer.frameLength = 96_000
-        let (audio, continuation) = AsyncStream<AVReadOnlyAudioPCMBuffer>.makeStream()
-        continuation.yield(AVReadOnlyAudioPCMBuffer(copying: buffer))
+        let (audio, continuation) = AsyncStream<AudioPiece>.makeStream()
+        continuation.yield(AudioPiece(copying: buffer))
         continuation.finish()
         #expect(try await Transcriber.transcribe(audio, language: .english).isEmpty)
     }
 
     @Test(.timeLimit(.minutes(1))) func cancellingStopsPromptly() async throws {
-        let (audio, continuation) = AsyncStream<AVReadOnlyAudioPCMBuffer>.makeStream()
+        let (audio, continuation) = AsyncStream<AudioPiece>.makeStream()
         let task = Task { try await Transcriber.transcribe(audio, language: .english) }
         try await Task.sleep(for: .milliseconds(500))
         task.cancel()
@@ -84,7 +84,7 @@ struct TranscriberTests {
         try await Transcriber.transcribe(speech(text, voice: voice), language: language)
     }
 
-    private func speech(_ text: String, voice: String) throws -> AsyncStream<AVReadOnlyAudioPCMBuffer> {
+    private func speech(_ text: String, voice: String) throws -> AsyncStream<AudioPiece> {
         let url = FileManager.default.temporaryDirectory.appending(path: "murmur-\(UUID().uuidString).aiff")
         defer { try? FileManager.default.removeItem(at: url) }
         let say = Process()
@@ -95,9 +95,11 @@ struct TranscriberTests {
         try #require(say.terminationStatus == 0)
 
         let file = try AVAudioFile(forReading: url)
-        let (audio, continuation) = AsyncStream<AVReadOnlyAudioPCMBuffer>.makeStream()
+        let (audio, continuation) = AsyncStream<AudioPiece>.makeStream()
         while file.framePosition < file.length {
-            continuation.yield(try file.read(frameCount: 2048))
+            let buffer = try #require(AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: 2048))
+            try file.read(into: buffer, frameCount: 2048)
+            continuation.yield(AudioPiece(copying: buffer))
         }
         continuation.finish()
         return audio

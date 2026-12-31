@@ -6,6 +6,7 @@ struct SettingsPage: View {
     let forgetProblems: () -> Void
     let openKeys: () -> Void
     let openSetup: () -> Void
+    let openTour: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
@@ -36,6 +37,17 @@ struct SettingsPage: View {
             SpeechCard(settings: settings, changed: forgetProblems, openKeys: openKeys)
 
             CaptureCard(settings: settings)
+
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Things to try").font(.headline)
+                    Text("Translating, rewriting and more, with examples").font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button("Show…", action: openTour).accessibilityLabel("Show things to try")
+            }
+            .padding(16)
+            .modifier(Card())
 
             HStack {
                 VStack(alignment: .leading, spacing: 2) {

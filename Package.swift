@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "Murmur",
-    platforms: [.macOS("27.0")],
+    platforms: [.macOS("26.1")],
     targets: [
         // Everything that can be tested without a microphone, a key press or the menu bar.
         .target(name: "MurmurCore", path: "Sources/MurmurCore"),

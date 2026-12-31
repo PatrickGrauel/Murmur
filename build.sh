@@ -19,9 +19,13 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$(swift build -c release --show-bin-path)/Murmur" "$APP/Contents/MacOS/Murmur"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 xcrun actool Resources/AppIcon.icon --compile "$APP/Contents/Resources" --app-icon AppIcon \
-    --platform macosx --minimum-deployment-target 27.0 \
+    --platform macosx --minimum-deployment-target 26.1 \
     --output-partial-info-plist .build/icon.plist --output-format human-readable-text >/dev/null
-codesign --force --sign "$IDENTITY" "$APP"
+# The hardened runtime is required for notarization. Development builds use it too, so problems show up early.
+TIMESTAMP="--timestamp=none"
+if [[ -n "${MURMUR_TIMESTAMP:-}" ]]; then TIMESTAMP="--timestamp"; fi
+codesign --force --options runtime --entitlements Resources/Murmur.entitlements "$TIMESTAMP" \
+    --sign "$IDENTITY" "$APP"
 codesign --verify --strict "$APP"
 echo "Built $APP"
 

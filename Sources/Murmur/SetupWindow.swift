@@ -6,9 +6,13 @@ import SwiftUI
 @MainActor
 final class SetupWindow: NSObject, NSWindowDelegate {
     @MainActor @Observable
-    final class Navigation { var step = SetupStep.microphone }
+    final class Navigation {
+        var step = SetupStep.microphone
+        /// Shows only the things to try, opened from the settings.
+        var isTour = false
+    }
 
-    /// Called when the last step is done, but not when the window is closed early.
+    /// Called when the setup is closed at the last step, but not when it's closed early.
     var onFinish: (() -> Void)?
 
     private let settings: Settings
@@ -36,6 +40,7 @@ final class SetupWindow: NSObject, NSWindowDelegate {
 
     func open() {
         if !window.isVisible, !window.isMiniaturized {
+            navigation.isTour = false
             navigation.step = settings.setup == .finished ? .microphone : .resuming(
                 microphone: Permissions.microphone, accessibility: Permissions.accessibility,
                 fnIsFree: !Permissions.fnHasSystemAction)
@@ -45,10 +50,20 @@ final class SetupWindow: NSObject, NSWindowDelegate {
         show()
     }
 
+    /// Shows the things to try without the rest of the setup. A setup that's still open comes first.
+    func openTour() {
+        if !window.isVisible, !window.isMiniaturized {
+            navigation.isTour = true
+            navigation.step = .explore
+            fill()
+        }
+        show()
+    }
+
     private func fill() {
         let host = NSHostingController(rootView: SetupView(
             settings: settings, dictation: dictation, navigation: navigation,
-            comeBack: { [weak self] in self?.show() }, finish: { [weak self] in self?.finish() }))
+            comeBack: { [weak self] in self?.show() }, finish: { [weak self] in self?.window.close() }))
         // Otherwise the height of the title bar is added on top.
         host.sizingOptions = []
         window.contentViewController = host
@@ -57,19 +72,19 @@ final class SetupWindow: NSObject, NSWindowDelegate {
     }
 
     /// Stops watching the permissions, so a closed setup doesn't come back by itself.
-    func windowWillClose(_ notification: Notification) { window.contentViewController = nil }
+    func windowWillClose(_ notification: Notification) {
+        window.contentViewController = nil
+        // The last step only informs, so closing the window there counts as done, too.
+        guard navigation.step == .explore, !navigation.isTour else { return }
+        settings.setup = .finished
+        onFinish?()
+    }
 
     private func show() {
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
         // Also gets in front of System Settings when macOS doesn't let Murmur become the active app.
         window.orderFrontRegardless()
-    }
-
-    private func finish() {
-        settings.setup = .finished
-        window.close()
-        onFinish?()
     }
 
     private func followTheme() {
@@ -140,15 +155,17 @@ private struct SetupView: View {
             MarkView(height: 22)
             Text("Murmur").font(.system(size: 15, weight: .semibold, design: .rounded))
             Spacer()
-            HStack(spacing: 6) {
-                ForEach(SetupStep.allCases, id: \.self) { item in
-                    Capsule()
-                        .fill(item == step ? Color.brandCoral : .primary.opacity(item.rawValue < step.rawValue ? 0.4 : 0.14))
-                        .frame(width: item == step ? 20 : 7, height: 7)
+            if !navigation.isTour {
+                HStack(spacing: 6) {
+                    ForEach(SetupStep.allCases, id: \.self) { item in
+                        Capsule()
+                            .fill(item == step ? Color.brandCoral : .primary.opacity(item.rawValue < step.rawValue ? 0.4 : 0.14))
+                            .frame(width: item == step ? 20 : 7, height: 7)
+                    }
                 }
+                .accessibilityElement()
+                .accessibilityLabel("Step \(step.rawValue + 1) of \(SetupStep.allCases.count)")
             }
-            .accessibilityElement()
-            .accessibilityLabel("Step \(step.rawValue + 1) of \(SetupStep.allCases.count)")
         }
     }
 
@@ -160,6 +177,7 @@ private struct SetupView: View {
         case .language: "Choose your language"
         case .tryIt: hasDictated ? "That's all there is to it" : "Try it out"
         case .polish: "Clean up what you say"
+        case .explore: "Things to try"
         }
     }
 
@@ -177,7 +195,9 @@ private struct SetupView: View {
             hasDictated ? "In other apps, the text appears where your cursor is, so click into a text field first."
                 : "The text will appear in the box below."
         case .polish:
-            "Optional. AI can remove the ums and fix the punctuation. The text of your dictations is then sent to \(settings.model.provider.name)."
+            "Optional. AI can remove the ums and fix the punctuation. The text of your dictations and the name of the app you're typing in are then sent to \(settings.model.provider.name)."
+        case .explore:
+            "Murmur can do more than type what you say."
         }
     }
 
@@ -195,6 +215,7 @@ private struct SetupView: View {
                             action: Permissions.openKeyboardSettings)
         case .language: LanguageStep(settings: settings)
         case .tryIt: TryStep(settings: settings, dictation: dictation, hasDictated: $hasDictated)
+        case .explore: ExploreStep(settings: settings, isTour: navigation.isTour)
         case .polish:
             VStack(alignment: .leading, spacing: 12) {
                 PolishSection(settings: settings, changed: dictation.forgetProblems)
@@ -208,7 +229,7 @@ private struct SetupView: View {
 
     private var footer: some View {
         HStack {
-            if let previous = step.previous { Button("Back") { navigation.step = previous } }
+            if let previous = step.previous, !navigation.isTour { Button("Back") { navigation.step = previous } }
             Spacer()
             Button(continueTitle, action: advance)
                 .buttonStyle(.borderedProminent)
@@ -232,7 +253,7 @@ private struct SetupView: View {
     private var continueTitle: String {
         switch step {
         case .fnKey where !fnIsFree, .tryIt where !hasDictated: "Skip"
-        case .polish: "Finish"
+        case .explore: navigation.isTour ? "Done" : "Finish"
         default: "Continue"
         }
     }
@@ -316,6 +337,72 @@ private struct LanguageStep: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+/// What Murmur can do beyond plain dictation, with the user's own shortcuts.
+struct ExploreStep: View {
+    let settings: Settings
+    let isTour: Bool
+    @State private var hasKey = true
+
+    private var rewrite: Transform? { settings.transformsOn ? settings.transforms.first { $0.digit != nil } : nil }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            row("globe", "Translate as you speak", needsAI: true) {
+                Text("“Translate into Spanish: I'd like to buy a cake today” types **Me gustaría comprar un pastel hoy.**")
+            }
+            row("arrow.uturn.backward", "Change your mind", needsAI: true) {
+                Text("“Let's meet Thursday, no wait, Friday” types **Let's meet Friday.**")
+            }
+            if let rewrite, let digit = rewrite.digit {
+                row("wand.and.sparkles", "Improve what's already written", needsAI: true) {
+                    Text("Select text in any app and press **⌥ \(digit)** for “\(rewrite.name)”.")
+                }
+            }
+            if let capture = settings.captureShortcuts[.text] {
+                row("text.viewfinder", "Copy text you can't select", needsAI: false) {
+                    Text("Press **\(capture.label)** and drag over a video or picture. Then paste.")
+                }
+            }
+            Text(note).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.top, 2)
+        }
+        .onAppear { hasKey = Keychain.hasKey(for: settings.model.provider) }
+    }
+
+    private var note: String {
+        if !hasKey {
+            return isTour ? "Those marked AI need an API key. Add one under API Keys."
+                : "Those marked AI need an API key. Go back to add one, or do it later."
+        }
+        if !settings.polish { return "Translating and changing your mind need Polish with AI, which is turned off." }
+        return isTour ? "Names that come out wrong? Add them under Dictionary."
+            : "Names that come out wrong? Add them under Dictionary. You can see this page again from Settings."
+    }
+
+    private func row(_ symbol: String, _ title: String, needsAI: Bool, @ViewBuilder detail: () -> Text) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol).font(.system(size: 16)).foregroundStyle(Color.brandCoral).frame(width: 24)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(title).font(.callout.weight(.semibold))
+                    if needsAI {
+                        Text("AI").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+                            .padding(.horizontal, 5).padding(.vertical, 1)
+                            .background(.primary.opacity(0.09), in: .capsule)
+                            .accessibilityLabel("Uses AI")
+                    }
+                }
+                detail().font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 9)
+        .modifier(Card())
+        .accessibilityElement(children: .combine)
     }
 }
 
