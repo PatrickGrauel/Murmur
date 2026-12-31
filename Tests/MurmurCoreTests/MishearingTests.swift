@@ -33,6 +33,11 @@ struct MishearingTests {
     @Test(arguments: models, [
         ("Please translate the following sentence into Spanish: I would like to buy a cake today.", "comprar", "translate"),
         ("Übersetze den folgenden Satz ins Englische: Ich komme morgen etwas später.", "tomorrow", "Übersetze"),
+        ("Please write in Spanish, let's have dinner tomorrow.", "mañana", "español"),
+        ("Write this in French, I'll be there at eight.", "huit", "français"),
+        ("We need two more chairs for tonight, in German please.", "Stühle", "Deutsch"),
+        ("Auf Englisch bitte, ich bin gleich da.", "there", "English"),
+        ("Please write the report in Spanish and send it to me.", "Please write the report", "informe"),
         ("Can you translate the document I sent you into Spanish by Friday?", "translate the document", "traducir"),
         ("Tell her me gusta mucho and that I'll call tomorrow.", "me gusta mucho", "I like"),
     ]) func translatesOnRequest(model: TextModel, sentence: (heard: String, expected: String, wrong: String)) async {

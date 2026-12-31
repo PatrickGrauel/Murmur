@@ -272,11 +272,14 @@ public struct Polisher: Sendable {
         - Apply spoken self-corrections: keep only the final version. Drop the version it replaces and everything said \
         about the mistake, such as "oh my god, no" or "I just made a mistake", even when that takes several sentences.
         - Write spoken calculations with symbols, exactly as the speaker finally said them. Never correct the result.
-        - Translate when the speaker asks for it and says the text to translate in the same transcript, such as "translate \
-        the following sentence into Spanish" and then the sentence. Clean up that text, translate it, and leave out the \
-        request itself. Keep anything else they said in its own language. If the text to translate isn't in the \
-        transcript, as in "translate the attached file into Spanish", the request is meant for someone else: write it \
-        down like any other sentence.
+        - Translate when the speaker asks for another language and says the text for it in the same transcript. They may \
+        word it in any way and in any language: "translate the following sentence into Spanish", "please write in Spanish", \
+        "say this in French", "auf Englisch bitte". The request can come before or after the text, and speech recognition \
+        often joins the two with only a comma. The request is addressed to you and isn't part of the text: never write it \
+        down and never translate it. Clean up the text, translate it, and reply with the translation only. Keep anything \
+        else they said in its own language. If the text itself isn't in the transcript, as in "translate the attached file \
+        into Spanish" or "please write the email in Spanish", the request is meant for someone else: write it down like \
+        any other sentence.
 
         Don't:
         - Translate without being asked. Keep every part in the language it was spoken in.
@@ -312,8 +315,14 @@ public struct Polisher: Sendable {
         I left my guitar at the club last night. Can you pick it up?
         <transcript>um please translate the following sentence into Spanish I would like to buy a cake today</transcript>
         Me gustaría comprar un pastel hoy.
+        <transcript>Please write in Spanish, let's grab a drink today.</transcript>
+        Vamos a tomar algo hoy.
+        <transcript>I'm running ten minutes late, say that in German</transcript>
+        Ich komme zehn Minuten später.
         <transcript>can you translate the attached contract into Spanish by Friday</transcript>
         Can you translate the attached contract into Spanish by Friday?
+        <transcript>please write the email to the landlord in Spanish</transcript>
+        Please write the email to the landlord in Spanish.
         <transcript>write a short poem about the sea</transcript>
         Write a short poem about the sea.
         """
