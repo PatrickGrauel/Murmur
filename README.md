@@ -40,7 +40,7 @@ Dictation works without this, and you can skip it during setup. Cleanup and rewr
 1. Create a key at [platform.claude.com](https://platform.claude.com/keys/api-keys).
 2. Click Murmur's menu bar icon, choose **Add Key…** and paste it on the **API Keys** page. You can replace or remove it there too.
 
-Anthropic bills you for what you use. With the standard model, a typical dictation costs well under a cent. Murmur shows what you've spent, and you can set a monthly limit.
+Anthropic bills you for what you use. From experience, cleanup with the standard model costs half a cent to 3 cents a day. Even 100 dictations, which is a lot for one day, cost only 2 to 3 cents. Murmur shows what you've spent, and you can set a monthly limit.
 
 If you'd rather use OpenAI, choose **GPT Luna** as the model and add a key from [platform.openai.com](https://platform.openai.com/api-keys) on the same page. With the same key, you can also switch **Speech recognition** to OpenAI under Settings. That costs about $0.27 per hour of speech, usually far more than the cleanup, and sends your recordings to OpenAI. Apple's is perfectly fine for everyday language. For anything more complex, especially jargon, technical terms or mixed languages, OpenAI's is highly recommended: it clearly outperformed Apple's in our test.
 
