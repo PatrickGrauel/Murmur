@@ -92,4 +92,4 @@ Costs are calculated from list prices, using the tokens Anthropic and OpenAI rep
 - If **Suggest words I correct** is on, Murmur reads the text field you dictated into for up to a minute after pasting. The text is compared on the Mac, kept in memory only and never sent. Password fields are skipped.
 - Browser window titles are used on the Mac to pick a style and aren't stored or sent.
 - GPT Luna is asked not to store its responses. Each provider's own data policy applies to what it receives.
-- The API keys are stored in the login keychain. Add, replace or remove them under **API Keys**.
+- The API keys are stored in the login keychain. Add, replace or remove them under **API Keys**. While you enter a key, the eye button shows or hides it. A saved key is never shown again.

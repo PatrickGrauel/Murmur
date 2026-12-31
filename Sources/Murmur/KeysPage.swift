@@ -133,10 +133,7 @@ struct KeyEditor: View {
 
     private var editor: some View {
         VStack(alignment: .leading, spacing: 8) {
-            SecureField("Paste your \(provider.name) key (\(provider.keyHint))", text: $key)
-                .textFieldStyle(.roundedBorder)
-                .focused($isFocused)
-                .onSubmit(save)
+            KeyField(prompt: "Paste your \(provider.name) key (\(provider.keyHint))", key: $key, isFocused: $isFocused, save: save)
             HStack {
                 Link("Get a key", destination: provider.keysPage)
                     .font(.caption)
@@ -173,6 +170,41 @@ struct KeyEditor: View {
         key = ""
         problem = nil
         isEditing = false
+    }
+}
+
+/// Hides the key until the eye is clicked, and again each time the field is opened.
+private struct KeyField: View {
+    let prompt: String
+    @Binding var key: String
+    var isFocused: FocusState<Bool>.Binding
+    let save: () -> Void
+    @State var isShown = false
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Group {
+                if isShown {
+                    // Wraps, so that the whole key can be checked.
+                    TextField(prompt, text: $key, axis: .vertical).lineLimit(1...4).autocorrectionDisabled()
+                } else {
+                    SecureField(prompt, text: $key)
+                }
+            }
+            .textFieldStyle(.roundedBorder)
+            .focused(isFocused)
+            .onSubmit(save)
+            Button(isShown ? "Hide key" : "Show key", systemImage: isShown ? "eye.slash" : "eye") {
+                isShown.toggle()
+                // The other field has to be there before it can take the cursor.
+                Task { isFocused.wrappedValue = true }
+            }
+            .labelStyle(.iconOnly)
+            .buttonStyle(.plain)
+            .foregroundStyle(.secondary)
+            .frame(width: 20)
+            .help(isShown ? "Hide key" : "Show key")
+        }
     }
 }
 
